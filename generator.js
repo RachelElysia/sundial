@@ -106,14 +106,15 @@ export function generate(model, opts = {}) {
 
     if (!ok) continue;
     const steps = structure(flow, model, rand);
-    const real = steps.reduce((a, st) => a + beatsOf(st.id), 0);
+    const holdOf = (st) => beatsOf(st.id) * (st.breaths || 1);
+    const real = steps.reduce((a, st) => a + holdOf(st), 0);
     const miss = Math.abs(real - targetBeats) / targetBeats;
     if (!best || miss < best.miss) best = { steps, total: real, miss };
     if (miss < 0.08) break;
   }
   if (!best) return null;
   return {
-    poses: best.steps.map((st) => ({ ...model.poses[st.id], ...st, holdBeats: beatsOf(st.id) })),
+    poses: best.steps.map((st) => ({ ...model.poses[st.id], ...st, holdBeats: beatsOf(st.id) * (st.breaths || 1) })),
     totalBeats: best.total,
   };
 }
@@ -166,7 +167,7 @@ function withBridges(steps, model) {
   steps.forEach((st, i) => {
     const prev = out[out.length - 1];
     const via = prev && BRIDGES[prev.id]?.[st.id];
-    if (via && model.poses[via]) out.push({ id: via, side: null, round: 1, rounds: 1 });
+    if (via && model.poses[via]) out.push({ id: via, side: null, round: 1, rounds: 1, breaths: 2 });
     out.push(st);
   });
   return out;

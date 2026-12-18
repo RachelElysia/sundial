@@ -100,8 +100,60 @@ function showPreview(f) {
 // One breath per movement, the way teachers count a vinyasa. Held poses just "breathe".
 const INHALE = new Set(["upward-salute", "halfway-lift", "upward-facing-dog", "cow", "cobra", "crescent-lunge", "crescent-moon", "warrior-1", "chair", "baby-back-bend", "upward-plank", "camel", "bridge", "wheel", "reverse-warrior", "side-body-stretch", "seated-side-bend", "sphinx", "locust", "fish"]);
 const EXHALE = new Set(["forward-fold", "high-to-low-plank", "downward-facing-dog", "cat", "childs-pose", "ragdoll", "seated-forward-fold", "head-to-knee", "pyramid", "prayer-twist", "revolved-crescent", "revolved-side-angle", "revolved-triangle", "supine-twist", "half-lord-of-the-fishes", "marichyasana", "low-lunge", "wide-leg-forward-fold", "knees-to-chest", "ball-pose", "squat-and-curl", "thread-the-needle"]);
-const breathOf = (p) => (INHALE.has(p.id) ? "inhale" : EXHALE.has(p.id) ? "exhale" : p.id === "savasana" ? "rest" : "breathe");
-const BREATH_LABEL = { inhale: "Inhale ↑", exhale: "Exhale ↓", breathe: "Breathe", rest: "Let your breath be natural" };
+const entryBreath = (p) => (INHALE.has(p.id) ? "inhale" : EXHALE.has(p.id) ? "exhale" : null);
+const BREATH_LABEL = { inhale: "Inhale ↑", exhale: "Exhale ↓" };
+const flip = (k) => (k === "inhale" ? "exhale" : "inhale");
+
+// Every breath lasts 4 to 8 beats. Each pose's hold is split into equal breaths in that
+// range, aiming for about 4 seconds per breath at the current tempo. Flowing poses start
+// on their movement's breath (fold = exhale, lift = inhale); held poses carry on from the
+// last breath. Returns, per pose, [{ start, len, kind }] with absolute beat starts.
+function planBreaths(f, bpm) {
+  const target = Math.min(8, Math.max(4, Math.round((4 * bpm) / 60)));
+  const split = (hold) => {
+    const minN = Math.max(1, Math.ceil(hold / 8));
+    const maxN = Math.max(minN, Math.floor(hold / 4));
+    let n = minN;
+    for (let k = minN; k <= maxN; k++) if (Math.abs(hold / k - target) < Math.abs(hold / n - target)) n = k;
+    return Array.from({ length: n }, (_, k) => Math.floor((hold * (k + 1)) / n) - Math.floor((hold * k) / n));
+  };
+  // Change a pose's breath count by one (split an 8 into 4+4, or merge two short breaths)
+  // so the next movement still lands on its own breath without two inhales in a row.
+  const reparity = (sizes) => {
+    const big = sizes.findIndex((x) => x >= 8);
+    if (big >= 0) return [...sizes.slice(0, big), sizes[big] / 2, sizes[big] / 2, ...sizes.slice(big + 1)];
+    for (let k = 0; k + 1 < sizes.length; k++)
+      if (sizes[k] + sizes[k + 1] <= 8) return [...sizes.slice(0, k), sizes[k] + sizes[k + 1], ...sizes.slice(k + 2)];
+    return null;
+  };
+  const sizes = f.poses.map((p) => split(p.holdBeats));
+  const first = [];
+  const lastOf = (i) => (sizes[i].length % 2 ? first[i] : flip(first[i]));
+  f.poses.forEach((p, i) => {
+    const prevLast = i ? lastOf(i - 1) : "exhale";
+    const want = entryBreath(p);
+    first[i] = want ?? flip(prevLast);
+    if (!want || want !== prevLast || !i) return;
+    for (let j = i - 1; j >= Math.max(0, i - 4); j--) {
+      const fixed = reparity(sizes[j]);
+      if (fixed) {
+        sizes[j] = fixed;
+        for (let k = j + 1; k < i; k++) first[k] = entryBreath(f.poses[k]) ?? flip(lastOf(k - 1));
+        return;
+      }
+      if (entryBreath(f.poses[j])) return;
+    }
+  });
+  return f.poses.map((p, i) => {
+    let at = f.starts[i];
+    let kind = first[i];
+    return sizes[i].map((len, k) => {
+      const seg = { start: at, len, kind: k === 0 ? kind : (kind = flip(kind)) };
+      at += len;
+      return seg;
+    });
+  });
+}
 
 const INTENTIONS = {
   little: ["Today, let's notice the little things.", "Notice something small: your feet on the mat, the air on your skin.", "Carry that attention to the little things into the rest of your day."],
@@ -139,7 +191,7 @@ function say(text, { interrupt = true } = {}) {
 
 function cueFor(i) {
   const p = flow.poses[i];
-  const b = breathOf(p);
+  const b = flow.breaths?.[i]?.[0]?.kind;
   const side = p.side ? `, ${p.side} side` : "";
   const lead = b === "inhale" ? "Inhale, " : b === "exhale" ? "Exhale, " : "";
   return `${lead}${p.name}${side}.`;
@@ -344,9 +396,6 @@ function draw() {
     $("now-name").textContent = p.name;
     $("now-sanskrit").textContent = p.sanskrit || "";
     $("now-side").textContent = sideLabel(flow.poses, i);
-    const br = breathOf(p);
-    $("now-breath").textContent = BREATH_LABEL[br];
-    $("now-breath").dataset.breath = br;
     $("now-icon").src = p.icon || "./img/sun.svg";
     $("now-icon").className = p.icon ? "" : "fallback";
     const nxt = flow.poses[i + 1];
@@ -359,6 +408,15 @@ function draw() {
     $("beats").style.gridTemplateColumns = `repeat(${Math.min(p.holdBeats, 8)}, 14px)`;
   }
   const within = b - flow.starts[i];
+  const segs = flow.breaths[i];
+  const segAt = segs.findLastIndex((sg) => sg.start <= b);
+  const seg = segs[Math.max(0, segAt)];
+  if ($("now-breath").dataset.seg !== `${i}:${segAt}`) {
+    $("now-breath").dataset.seg = `${i}:${segAt}`;
+    $("now-breath").textContent = `${BREATH_LABEL[seg.kind]} · ${seg.len} beats`;
+    $("now-breath").dataset.breath = seg.kind;
+    if (segAt > 0 && segAt < segs.length - 1) say(seg.kind === "inhale" ? "Inhale." : "Exhale.");
+  }
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
   const fadeBeats = Math.min(3, p.holdBeats - 1);
@@ -414,6 +472,8 @@ function jumpTo(i) {
 }
 
 async function start() {
+  flow.breaths = planBreaths(flow, settings.bpm);
+  $("now-breath").dataset.seg = "";
   audio();
   spokenFor = 0;
   midSaid = false;
