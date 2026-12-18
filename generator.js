@@ -67,7 +67,8 @@ export function generate(model, opts = {}) {
     const start = weightedPick(startEntries, rand);
     if (!start) break;
     const flow = start.split("|");
-    let total = flow.reduce((a, id) => a + beatsOf(id), 0);
+    const estimate = (id) => beatsOf(id) * (model.poses[id].sided ? 2 : 1);
+    let total = flow.reduce((a, id) => a + estimate(id), 0);
     let ok = false;
 
     while (flow.length < 1000) {
@@ -99,18 +100,55 @@ export function generate(model, opts = {}) {
         break;
       }
       flow.push(next);
-      total += beatsOf(next);
+      total += estimate(next);
       if (total > targetBeats * 1.25) break;
     }
 
     if (!ok) continue;
-    const miss = Math.abs(total - targetBeats) / targetBeats;
-    if (!best || miss < best.miss) best = { flow, total, miss };
+    const steps = structure(flow, model, rand);
+    const real = steps.reduce((a, st) => a + beatsOf(st.id), 0);
+    const miss = Math.abs(real - targetBeats) / targetBeats;
+    if (!best || miss < best.miss) best = { steps, total: real, miss };
     if (miss < 0.08) break;
   }
   if (!best) return null;
   return {
-    poses: best.flow.map((id) => ({ ...model.poses[id], holdBeats: beatsOf(id) })),
+    poses: best.steps.map((st) => ({ ...model.poses[st.id], ...st, holdBeats: beatsOf(st.id) })),
     totalBeats: best.total,
   };
+}
+
+// Turn a raw walk into class structure:
+//  - runs of one-sided poses become a block done on the right, then repeated on the left;
+//  - back-and-forth pairs the classes use both ways (Cat <-> Cow) play twice.
+// Each step: { id, side: "right"|"left"|null, round, rounds }.
+const MAX_SIDE_BLOCK = 4;
+export function structure(walk, model, rand = Math.random) {
+  const ids = walk.filter((id, i) => id !== walk[i - 1]);
+  const linked = (a, b) => model.first.get(a)?.has(b) && model.first.get(b)?.has(a);
+  const out = [];
+  let lastPairAt = -99;
+  for (let i = 0; i < ids.length; ) {
+    const p = model.poses[ids[i]];
+    if (p.sided) {
+      const block = [];
+      while (i < ids.length && model.poses[ids[i]].sided && block.length < MAX_SIDE_BLOCK) block.push(ids[i++]);
+      for (const side of ["right", "left"])
+        block.forEach((id) => out.push({ id, side, round: side === "right" ? 1 : 2, rounds: 2 }));
+      continue;
+    }
+    const b = ids[i + 1];
+    if (b && !model.poses[b].sided && linked(ids[i], b) && out.length - lastPairAt > 6 && rand() < 0.75) {
+      for (let r = 1; r <= 2; r++) {
+        out.push({ id: ids[i], side: null, round: r, rounds: 2 });
+        out.push({ id: b, side: null, round: r, rounds: 2 });
+      }
+      lastPairAt = out.length;
+      i += 2;
+      continue;
+    }
+    out.push({ id: ids[i], side: null, round: 1, rounds: 1 });
+    i++;
+  }
+  return out;
 }

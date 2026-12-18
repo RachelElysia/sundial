@@ -55,9 +55,8 @@ $("tap").onclick = () => {
 // ---------- flow ----------
 const sideLabel = (poses, i) => {
   const p = poses[i];
-  if (!p.sided) return "";
-  if (poses[i - 1]?.id === p.id) return "Left side";
-  if (poses[i + 1]?.id === p.id) return "Right side";
+  if (p.side) return p.side === "right" ? "Right side" : "Left side";
+  if (p.rounds > 1) return p.round === 1 ? "Round 1 of 2" : "Round 2 of 2";
   return "";
 };
 const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
