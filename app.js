@@ -181,6 +181,9 @@ function draw() {
     $("now-side").textContent = sideLabel(flow.poses, i);
     $("now-icon").src = p.icon || "./img/sun.svg";
     $("now-icon").className = p.icon ? "" : "fallback";
+    const nxt = flow.poses[i + 1];
+    $("fade-icon").src = nxt ? nxt.icon || "./img/sun.svg" : "";
+    $("fade-icon").className = nxt && !nxt.icon ? "fallback" : "";
     fillStep("step-prev", i - 1);
     fillStep("step-next", i + 1);
     fillStep("step-then", i + 2);
@@ -190,6 +193,10 @@ function draw() {
   const within = b - flow.starts[i];
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
+  const fadeBeats = Math.min(3, p.holdBeats - 1);
+  const fade = flow.poses[i + 1] ? Math.min(1, Math.max(0, (beatFloat() - (flow.starts[i] + p.holdBeats - fadeBeats)) / fadeBeats)) : 0;
+  $("fade-icon").style.opacity = fade;
+  $("now-icon").style.opacity = 1 - fade;
   if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = counting ? `in ${left}` : `in ${left} beats`;
   $("step-next").classList.toggle("soon", counting);
   const cd = $("countdown");

@@ -92,7 +92,7 @@ img.fallback { opacity: 0.35; }
 .step.next small { font-size: 14px; font-weight: 600; }
 .step.next.soon { background: var(--sun); color: #5a2f31; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6); }
 .step.next.soon small { font-size: 22px; font-weight: 800; opacity: 1; }
-.countdown { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(156, 94, 96, 0.78); color: #fff; font-size: 110px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.35); color: var(--rose-deep); text-shadow: 0 0 6px #fff, 0 0 2px #fff; font-size: 110px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
 .countdown[hidden] { display: none; }
 .countdown.pop { animation: pop 0.35s ease-out; }
 @keyframes pop { from { transform: scale(1.25); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
@@ -108,3 +108,16 @@ img.fallback { opacity: 0.35; }
 .controls { display: flex; justify-content: center; align-items: center; gap: 32px; }
 .round.light { background: rgba(255, 255, 255, 0.2); color: #fff; }
 .round.big { width: 72px; height: 72px; background: #fff; color: var(--rose-deep); font-size: 22px; }
+
+/* Fixed-size player slots so pose changes and the countdown never shift the layout. */
+.now { justify-content: flex-start; padding-top: 8px; }
+.now h2 { min-height: 2.3em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-content: center; }
+.now h2, .now .side, .now .sanskrit { width: 100%; }
+.sanskrit { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.beats { height: 38px; align-content: start; }
+.step strong { height: 2.4em; display: -webkit-box; align-content: center; }
+.step small { height: 18px; line-height: 18px; }
+.step.next small, .step.next.soon small { height: 26px; line-height: 26px; }
+
+.icon-wrap #fade-icon { position: absolute; inset: 0; margin: auto; opacity: 0; }
+.icon-wrap img { will-change: opacity; }
