@@ -189,7 +189,18 @@ function draw() {
   }
   const within = b - flow.starts[i];
   const left = p.holdBeats - within;
-  if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = left === 1 ? "now" : `in ${left} beats`;
+  const counting = Boolean(flow.poses[i + 1]) && left <= 3;
+  if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = counting ? `in ${left}` : `in ${left} beats`;
+  $("step-next").classList.toggle("soon", counting);
+  const cd = $("countdown");
+  if (!counting) cd.hidden = true;
+  else if (cd.hidden || cd.textContent !== String(left)) {
+    cd.textContent = left;
+    cd.hidden = false;
+    cd.classList.remove("pop");
+    void cd.offsetWidth;
+    cd.classList.add("pop");
+  }
   [...$("beats").children].forEach((dot, k) => (dot.className = k < within ? "done" : k === within ? "now" : ""));
   $("progress-bar").style.width = `${(100 * b) / flow.totalBeats}%`;
   $("clock").textContent = `${fmt((b * 60) / settings.bpm)} / ${fmt((flow.totalBeats * 60) / settings.bpm)}`;

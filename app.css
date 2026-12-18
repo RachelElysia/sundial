@@ -74,7 +74,7 @@ img.fallback { opacity: 0.35; }
 .ghost.light { color: #fff; }
 .clock { font-variant-numeric: tabular-nums; opacity: 0.85; }
 .now { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
-.icon-wrap { width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); display: grid; place-items: center; }
+.icon-wrap { position: relative; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); display: grid; place-items: center; }
 .icon-wrap img { width: 150px; height: 150px; }
 .icon-wrap img.fallback { width: 96px; height: 96px; }
 .now h2 { margin: 0; font-size: 34px; line-height: 1.15; }
@@ -84,9 +84,19 @@ img.fallback { opacity: 0.35; }
 .beats i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transition: transform 0.08s; }
 .beats i.done { background: #fff; }
 .beats i.now { background: var(--sun); transform: scale(1.35); }
-.timeline { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 8px; align-items: stretch; }
+.timeline { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; align-items: stretch; }
 .step { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); color: #fff; text-align: center; min-width: 0; opacity: 0.75; }
-.step.next { background: rgba(255, 255, 255, 0.24); opacity: 1; }
+.step.next { background: rgba(255, 255, 255, 0.24); opacity: 1; padding: 14px 8px; gap: 6px; }
+.step.next img { width: 68px; height: 68px; padding: 6px; }
+.step.next strong { font-size: 17px; }
+.step.next small { font-size: 14px; font-weight: 600; }
+.step.next.soon { background: var(--sun); color: #5a2f31; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6); }
+.step.next.soon small { font-size: 22px; font-weight: 800; opacity: 1; }
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(156, 94, 96, 0.78); color: #fff; font-size: 110px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.countdown[hidden] { display: none; }
+.countdown.pop { animation: pop 0.35s ease-out; }
+@keyframes pop { from { transform: scale(1.25); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .countdown.pop { animation: none; } }
 .step[disabled] { visibility: hidden; }
 .step .label { text-transform: uppercase; letter-spacing: 1px; font-size: 11px; opacity: 0.85; }
 .step img { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); padding: 4px; }
