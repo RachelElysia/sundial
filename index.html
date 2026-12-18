@@ -21,6 +21,19 @@
       <p class="tagline">Yoga flows that move with your music.</p>
     </header>
 
+    <section class="card" id="practice" hidden>
+      <h2>Your practice</h2>
+      <div class="stats">
+        <div><strong id="stat-done">0</strong><small>flows done</small></div>
+        <div><strong id="stat-week">0</strong><small>this week</small></div>
+        <div><strong id="stat-min">0</strong><small>minutes</small></div>
+      </div>
+      <div id="favs-wrap" hidden>
+        <h2 class="sub">Favorite flows</h2>
+        <ul id="favs" class="favs"></ul>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Length</h2>
       <div class="chips" data-field="minutes">
@@ -63,7 +76,10 @@
   <main id="preview" class="screen" hidden>
     <header class="bar">
       <button type="button" class="ghost" id="back">‹ Settings</button>
-      <button type="button" class="ghost" id="reroll">↻ New flow</button>
+      <span class="bar-right">
+        <button type="button" class="ghost heart" id="fav-preview" aria-pressed="false" aria-label="Save to favorites">♡</button>
+        <button type="button" class="ghost" id="reroll">↻ New flow</button>
+      </span>
     </header>
     <h2 id="summary" class="summary"></h2>
     <ol id="list" class="pose-list"></ol>
@@ -82,6 +98,15 @@
       <h2 id="now-name"></h2>
       <p id="now-sanskrit" class="sanskrit"></p>
       <div id="beats" class="beats" aria-hidden="true"></div>
+    </div>
+    <div id="done" class="done-panel" hidden>
+      <p class="done-q">How was that flow?</p>
+      <div class="rate">
+        <button type="button" id="rate-up" aria-pressed="false" aria-label="Liked it">👍</button>
+        <button type="button" id="rate-down" aria-pressed="false" aria-label="Didn't like it">👎</button>
+      </div>
+      <button type="button" class="fav-big" id="fav-done" aria-pressed="false">♡ Save to favorites</button>
+      <button type="button" class="done-btn" id="done-btn">Done</button>
     </div>
     <div class="timeline">
       <button type="button" class="step" id="step-prev"><span class="label">Just did</span><img alt=""><strong></strong><small></small></button>

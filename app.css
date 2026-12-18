@@ -121,3 +121,26 @@ img.fallback { opacity: 0.35; }
 
 .icon-wrap #fade-icon { position: absolute; inset: 0; margin: auto; opacity: 0; }
 .icon-wrap img { will-change: opacity; }
+
+/* practice: stats, favorites, finish screen */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stats div { background: var(--rose-soft); border-radius: 14px; padding: 10px 4px; display: flex; flex-direction: column; }
+.stats strong { font-size: 26px; color: var(--rose-deep); font-variant-numeric: tabular-nums; }
+.stats small { color: var(--muted); font-size: 13px; }
+.favs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.favs li { display: flex; align-items: stretch; gap: 6px; }
+.fav-open { flex: 1; min-width: 0; min-height: var(--tap); text-align: left; padding: 8px 12px; border-radius: 12px; background: var(--rose-soft); display: flex; flex-direction: column; }
+.fav-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-open small { color: var(--muted); }
+.fav-del { width: var(--tap); border-radius: 12px; color: var(--muted); }
+.bar-right { display: flex; align-items: center; gap: 4px; }
+.heart { font-size: 24px; min-width: var(--tap); color: var(--rose-deep); }
+.player.finished .timeline, .player.finished .controls { display: none; }
+.done-panel { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-bottom: 8px; }
+.done-q { margin: 0; font-weight: 600; font-size: 18px; }
+.rate { display: flex; gap: 16px; }
+.rate button { width: 64px; height: 64px; border-radius: 50%; font-size: 30px; background: rgba(255, 255, 255, 0.2); }
+.rate button[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 3px var(--sun); }
+.fav-big { min-height: 52px; padding: 0 24px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 17px; font-weight: 600; }
+.fav-big[aria-pressed="true"] { background: #fff; color: var(--rose-deep); }
+.done-btn { min-height: 52px; width: 100%; border-radius: 16px; background: #fff; color: var(--rose-deep); font-size: 18px; font-weight: 700; }

@@ -63,11 +63,18 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
 
 function makeFlow() {
   const targetBeats = settings.minutes * settings.bpm;
-  flow = generate(model, { targetBeats, maxDifficulty: settings.level, pace: settings.pace });
-  if (!flow) {
+  const made = generate(model, { targetBeats, maxDifficulty: settings.level, pace: settings.pace });
+  if (!made) {
     alert("Couldn't build a flow with those settings. Try another length or level.");
     return;
   }
+  made.key = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  showPreview(made);
+}
+
+function showPreview(f) {
+  flow = f;
+  syncHearts();
   let beat = 0;
   flow.starts = flow.poses.map((p) => ((beat += p.holdBeats), beat - p.holdBeats));
   const secs = (flow.totalBeats * 60) / settings.bpm;
@@ -88,6 +95,111 @@ function makeFlow() {
   window.scrollTo(0, 0);
 }
 
+// ---------- practice: stats, ratings, favorites (saved on this phone) ----------
+const store = {
+  get: (k) => JSON.parse(localStorage.getItem(k) || "[]"),
+  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+const HISTORY = "sundial-history";
+const FAVS = "sundial-favorites";
+const stepsOf = (f) => f.poses.map((p) => ({ id: p.id, side: p.side ?? null, round: p.round ?? 1, rounds: p.rounds ?? 1, holdBeats: p.holdBeats }));
+const flowFromSteps = (steps, key) => {
+  const poses = steps.filter((st) => model.poses[st.id]).map((st) => ({ ...model.poses[st.id], ...st }));
+  return { key, poses, totalBeats: poses.reduce((a, p) => a + p.holdBeats, 0) };
+};
+const isFav = (key) => store.get(FAVS).some((f) => f.key === key);
+const flowTitle = (f) => {
+  const n = f.poses.length;
+  const middle = f.poses.slice(Math.floor(n * 0.25), Math.ceil(n * 0.8));
+  const score = (p) => (DIFF[p.difficulty] ?? 0) * 10 + (p.side ? 3 : 0) + (p.level === "up" ? 2 : 0) + p.holdBeats / 16;
+  const peak = [...(middle.length ? middle : f.poses)].sort((a, b) => score(b) - score(a))[0];
+  return `${peak?.name ?? "Sundial"} flow`;
+};
+const DIFF = { beginner: 0, intermediate: 1, advanced: 2 };
+
+function toggleFav() {
+  const favs = store.get(FAVS);
+  const at = favs.findIndex((f) => f.key === flow.key);
+  if (at >= 0) favs.splice(at, 1);
+  else
+    favs.unshift({
+      key: flow.key,
+      title: flowTitle(flow),
+      savedAt: Date.now(),
+      minutes: Math.round((flow.totalBeats * 60) / settings.bpm / 60),
+      level: settings.level,
+      steps: stepsOf(flow),
+    });
+  store.set(FAVS, favs);
+  syncHearts();
+  renderPractice();
+}
+
+function syncHearts() {
+  const on = flow && isFav(flow.key);
+  for (const id of ["fav-preview", "fav-done"]) {
+    $(id).setAttribute("aria-pressed", String(on));
+  }
+  $("fav-preview").textContent = on ? "♥" : "♡";
+  $("fav-done").textContent = on ? "♥ Saved to favorites" : "♡ Save to favorites";
+}
+
+function rate(value) {
+  const hist = store.get(HISTORY);
+  const last = hist[hist.length - 1];
+  if (!last || last.key !== flow.key) return;
+  last.rating = last.rating === value ? 0 : value;
+  store.set(HISTORY, hist);
+  const favs = store.get(FAVS);
+  const fav = favs.find((f) => f.key === flow.key);
+  if (fav) {
+    fav.rating = last.rating;
+    store.set(FAVS, favs);
+  }
+  $("rate-up").setAttribute("aria-pressed", String(last.rating === 1));
+  $("rate-down").setAttribute("aria-pressed", String(last.rating === -1));
+}
+
+function recordDone() {
+  const hist = store.get(HISTORY);
+  const full = (flow.totalBeats * 60) / settings.bpm;
+  hist.push({ key: flow.key, at: Date.now(), seconds: Math.round(Math.min(full, practicedMs / 1000)), poses: flow.poses.length, rating: 0 });
+  store.set(HISTORY, hist);
+  renderPractice();
+}
+
+function renderPractice() {
+  const hist = store.get(HISTORY);
+  const favs = store.get(FAVS);
+  const weekAgo = Date.now() - 7 * 86400000;
+  $("stat-done").textContent = hist.length;
+  $("stat-week").textContent = hist.filter((h) => h.at >= weekAgo).length;
+  $("stat-min").textContent = Math.round(hist.reduce((a, h) => a + h.seconds, 0) / 60);
+  $("practice").hidden = hist.length === 0 && favs.length === 0;
+  $("favs-wrap").hidden = favs.length === 0;
+  $("favs").replaceChildren(
+    ...favs.map((f) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<button type="button" class="fav-open"><strong></strong><small></small></button>
+        <button type="button" class="fav-del" aria-label="Remove from favorites">✕</button>`;
+      li.querySelector("strong").textContent = f.title + (f.rating === 1 ? " 👍" : f.rating === -1 ? " 👎" : "");
+      li.querySelector("small").textContent = `${new Date(f.savedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${f.minutes} min · ${f.level}`;
+      li.querySelector(".fav-open").onclick = () => showPreview(flowFromSteps(f.steps, f.key));
+      li.querySelector(".fav-del").onclick = () => {
+        store.set(FAVS, store.get(FAVS).filter((x) => x.key !== f.key));
+        renderPractice();
+      };
+      return li;
+    }),
+  );
+}
+
+$("fav-preview").onclick = toggleFav;
+$("fav-done").onclick = toggleFav;
+$("rate-up").onclick = () => rate(1);
+$("rate-down").onclick = () => rate(-1);
+$("done-btn").onclick = () => show("setup");
+
 $("generate").onclick = makeFlow;
 $("reroll").onclick = makeFlow;
 $("back").onclick = () => show("setup");
@@ -98,6 +210,8 @@ $("back").onclick = () => show("setup");
 // The click track is optional and only follows the wall clock.
 let ctx = null;
 let startWall = 0;
+let practicedMs = 0;
+let lastTick = 0;
 let pausedAt = null;
 let nextClick = 0;
 let timer = null;
@@ -218,6 +332,9 @@ function loop() {
 }
 
 function tick() {
+  const n = performance.now();
+  if (pausedAt === null && n > startWall) practicedMs += Math.min(2000, n - lastTick);
+  lastTick = n;
   schedule();
   if (document.hidden || pausedAt !== null) return;
   draw();
@@ -235,9 +352,13 @@ function jumpTo(i) {
 async function start() {
   audio();
   show("player");
+  $("player").classList.remove("finished");
+  $("done").hidden = true;
   pausedAt = null;
   shownPose = -1;
   startWall = performance.now() + 400;
+  practicedMs = 0;
+  lastTick = performance.now();
   nextClick = 0;
   clearInterval(timer);
   timer = setInterval(tick, 50);
@@ -258,6 +379,18 @@ function stop() {
 
 function finish() {
   stop();
+  if ($("player").classList.contains("finished")) return;
+  $("player").classList.add("finished");
+  recordDone();
+  syncHearts();
+  $("rate-up").setAttribute("aria-pressed", "false");
+  $("rate-down").setAttribute("aria-pressed", "false");
+  $("done").hidden = false;
+  $("countdown").hidden = true;
+  $("fade-icon").style.opacity = 0;
+  $("now-icon").style.opacity = 1;
+  $("now-icon").src = "./img/sun.svg";
+  $("now-icon").className = "fallback";
   $("now-name").textContent = "Namaste 🙏";
   $("now-sanskrit").textContent = "Flow complete";
   $("now-side").textContent = "";
@@ -308,3 +441,4 @@ document.addEventListener("visibilitychange", async () => {
 // ---------- boot ----------
 const data = await fetch("./data.json").then((r) => r.json());
 model = train(data);
+renderPractice();
