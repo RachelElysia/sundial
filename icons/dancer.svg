@@ -3,7 +3,7 @@
  "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
 <svg version="1.0" xmlns="http://www.w3.org/2000/svg"
  viewBox="0 0 512.000000 512.000000"
- preserveAspectRatio="xMidYMid meet">
+ preserveAspectRatio="xMidYMid meet"><g data-flipped="1" transform="translate(512 0) scale(-1 1)">
 <g transform="translate(0.000000,512.000000) scale(0.100000,-0.100000)"
 fill="#000000" stroke="none">
 <path d="M4009 4917 c-46 -21 -79 -62 -88 -110 -4 -26 -6 -49 -2 -53 3 -3 6
@@ -47,4 +47,4 @@ c15 -49 31 -101 36 -115 8 -22 52 -166 55 -180 1 -7 52 -169 76 -244 24 -76
 -424 98 17 237 129 251 203 2 12 7 26 10 31 16 26 22 114 11 170 -23 117 -135
 243 -238 266 -56 13 -155 13 -193 1z"/>
 </g>
-</svg>
+</g></svg>
