@@ -130,6 +130,22 @@ const poseAt = (beat) => {
   return i;
 };
 
+function fillStep(id, j) {
+  const el = $(id);
+  const p = flow.poses[j];
+  el.disabled = !p;
+  el.dataset.index = j;
+  if (!p) return;
+  const img = el.querySelector("img");
+  img.src = p.icon || "./img/sun.svg";
+  img.className = p.icon ? "" : "fallback";
+  el.querySelector("strong").textContent = p.name;
+  const side = sideLabel(flow.poses, j);
+  el.querySelector("small").textContent = side ? side.toLowerCase() : "";
+}
+
+["step-prev", "step-next", "step-then"].forEach((id) => ($(id).onclick = () => jumpTo(Number($(id).dataset.index))));
+
 function render() {
   const beat = Math.floor((ctx.currentTime - origin) / beatDur());
   if (beat >= flow.totalBeats) return finish();
@@ -143,12 +159,15 @@ function render() {
     $("now-side").textContent = sideLabel(flow.poses, i);
     $("now-icon").src = p.icon || "./img/sun.svg";
     $("now-icon").className = p.icon ? "" : "fallback";
-    const n = flow.poses[i + 1];
-    $("next-name").textContent = n ? n.name + (sideLabel(flow.poses, i + 1) ? ` (${sideLabel(flow.poses, i + 1).toLowerCase()})` : "") : "Done 🙏";
+    fillStep("step-prev", i - 1);
+    fillStep("step-next", i + 1);
+    fillStep("step-then", i + 2);
     $("beats").replaceChildren(...Array.from({ length: p.holdBeats }, () => document.createElement("i")));
     $("beats").style.gridTemplateColumns = `repeat(${Math.min(p.holdBeats, 8)}, 14px)`;
   }
   const within = b - flow.starts[i];
+  const left = p.holdBeats - within;
+  if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = left === 1 ? "now" : `in ${left} beats`;
   [...$("beats").children].forEach((dot, k) => (dot.className = k < within ? "done" : k === within ? "now" : ""));
   $("progress-bar").style.width = `${(100 * b) / flow.totalBeats}%`;
   $("clock").textContent = `${fmt((b * 60) / settings.bpm)} / ${fmt((flow.totalBeats * 60) / settings.bpm)}`;
