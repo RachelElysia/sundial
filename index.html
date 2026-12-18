@@ -70,6 +70,24 @@
       <p class="hint">Spotify sync is coming: Sundial will follow the song you're playing.</p>
     </section>
 
+    <section class="card">
+      <h2>Voice guide</h2>
+      <div class="chips" data-field="voice">
+        <button type="button" data-value="off" aria-pressed="true">Off</button>
+        <button type="button" data-value="female">Female</button>
+        <button type="button" data-value="male">Male</button>
+      </div>
+      <h2 class="sub">Intention</h2>
+      <div class="chips" data-field="intention">
+        <button type="button" data-value="none" aria-pressed="true">None</button>
+        <button type="button" data-value="little">Little things</button>
+        <button type="button" data-value="letgo">Let stress go</button>
+        <button type="button" data-value="gratitude">Gratitude</button>
+        <button type="button" data-value="strength">Inner strength</button>
+      </div>
+      <p class="hint">The voice names each pose just before you move, with the breath. It uses your phone's built-in voices.</p>
+    </section>
+
     <button type="button" class="primary" id="generate">Create my flow</button>
   </main>
 
@@ -92,11 +110,13 @@
       <span id="clock" class="clock"></span>
       <button type="button" class="ghost light" id="sound" aria-pressed="true">♪ Click on</button>
     </header>
+    <p id="intention-line" class="intention-line" hidden></p>
     <div class="now">
       <div class="icon-wrap"><img id="now-icon" alt=""><img id="fade-icon" alt="" aria-hidden="true"><span id="countdown" class="countdown" aria-live="assertive" hidden></span></div>
       <p id="now-side" class="side"></p>
       <h2 id="now-name"></h2>
       <p id="now-sanskrit" class="sanskrit"></p>
+      <p id="now-breath" class="breath"></p>
       <div id="beats" class="beats" aria-hidden="true"></div>
     </div>
     <div id="done" class="done-panel" hidden>

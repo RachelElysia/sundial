@@ -5,7 +5,7 @@ const screens = ["setup", "preview", "player"];
 const show = (name) => screens.forEach((s) => ($(s).hidden = s !== name));
 
 const saved = JSON.parse(localStorage.getItem("sundial-settings") || "{}");
-const settings = { minutes: 4, level: "intermediate", pace: 1, bpm: 100, ...saved };
+const settings = { minutes: 4, level: "intermediate", pace: 1, bpm: 100, voice: "off", intention: "none", ...saved };
 const save = () => localStorage.setItem("sundial-settings", JSON.stringify(settings));
 
 let model = null;
@@ -19,7 +19,8 @@ document.querySelectorAll(".chips").forEach((group) => {
   group.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    settings[field] = field === "level" ? b.dataset.value : Number(b.dataset.value);
+    settings[field] = ["minutes", "pace"].includes(field) ? Number(b.dataset.value) : b.dataset.value;
+    if (field === "voice" && settings.voice !== "off") say("Hi, I'll guide your flow.");
     save();
     sync();
   });
@@ -93,6 +94,55 @@ function showPreview(f) {
   );
   show("preview");
   window.scrollTo(0, 0);
+}
+
+// ---------- guidance: breath cues, voice, intentions ----------
+// One breath per movement, the way teachers count a vinyasa. Held poses just "breathe".
+const INHALE = new Set(["upward-salute", "halfway-lift", "upward-facing-dog", "cow", "cobra", "crescent-lunge", "crescent-moon", "warrior-1", "chair", "baby-back-bend", "upward-plank", "camel", "bridge", "wheel", "reverse-warrior", "side-body-stretch", "seated-side-bend", "sphinx", "locust", "fish"]);
+const EXHALE = new Set(["forward-fold", "high-to-low-plank", "downward-facing-dog", "cat", "childs-pose", "ragdoll", "seated-forward-fold", "head-to-knee", "pyramid", "prayer-twist", "revolved-crescent", "revolved-side-angle", "revolved-triangle", "supine-twist", "half-lord-of-the-fishes", "marichyasana", "low-lunge", "wide-leg-forward-fold", "knees-to-chest", "ball-pose", "squat-and-curl", "thread-the-needle"]);
+const breathOf = (p) => (INHALE.has(p.id) ? "inhale" : EXHALE.has(p.id) ? "exhale" : p.id === "savasana" ? "rest" : "breathe");
+const BREATH_LABEL = { inhale: "Inhale ↑", exhale: "Exhale ↓", breathe: "Breathe", rest: "Let your breath be natural" };
+
+const INTENTIONS = {
+  little: ["Today, let's notice the little things.", "Notice something small: your feet on the mat, the air on your skin.", "Carry that attention to the little things into the rest of your day."],
+  letgo: ["Today, let's practice letting stress go.", "On each exhale, let a little more tension leave your body.", "Whatever you were holding, you can leave it here on the mat."],
+  gratitude: ["Today, let's move with gratitude.", "Think of one thing your body did for you today, and thank it.", "Take that gratitude with you."],
+  strength: ["Today, let's connect to your inner strength.", "Steady breath, steady mind. You're stronger than you think.", "Remember this strength when you need it."],
+};
+
+const FEMALE = ["samantha", "ava", "allison", "susan", "karen", "moira", "tessa", "serena", "zoe", "victoria", "fiona", "kate", "nicky", "joelle", "female", "zira", "aria", "jenny", "libby", "sonia", "google us english"];
+const MALE = ["daniel", "alex", "aaron", "arthur", "fred", "tom", "evan", "nathan", "oliver", "rishi", "lee", "gordon", "male", "david", "guy", "ryan", "google uk english male"];
+function pickVoice(kind) {
+  const voices = (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang?.toLowerCase().startsWith("en"));
+  const names = kind === "male" ? MALE : FEMALE;
+  const rank = (v) => {
+    const n = v.name.toLowerCase();
+    const at = names.findIndex((x) => n.includes(x));
+    if (at < 0) return -1;
+    return 100 - at + (/(enhanced|premium|natural|neural)/.test(n) ? 50 : 0);
+  };
+  return voices.map((v) => [v, rank(v)]).filter(([, r]) => r >= 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+window.speechSynthesis?.addEventListener?.("voiceschanged", () => {});
+
+function say(text, { interrupt = true } = {}) {
+  if (settings.voice === "off" || !window.speechSynthesis || !text) return;
+  if (interrupt) speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice(settings.voice);
+  if (v) u.voice = v;
+  u.rate = 0.85;
+  u.pitch = settings.voice === "male" ? 0.9 : 1;
+  u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+function cueFor(i) {
+  const p = flow.poses[i];
+  const b = breathOf(p);
+  const side = p.side ? `, ${p.side} side` : "";
+  const lead = b === "inhale" ? "Inhale, " : b === "exhale" ? "Exhale, " : "";
+  return `${lead}${p.name}${side}.`;
 }
 
 // ---------- practice: stats, ratings, favorites (saved on this phone) ----------
@@ -211,6 +261,8 @@ $("back").onclick = () => show("setup");
 let ctx = null;
 let startWall = 0;
 let practicedMs = 0;
+let spokenFor = -1;
+let midSaid = false;
 let lastTick = 0;
 let pausedAt = null;
 let nextClick = 0;
@@ -292,6 +344,9 @@ function draw() {
     $("now-name").textContent = p.name;
     $("now-sanskrit").textContent = p.sanskrit || "";
     $("now-side").textContent = sideLabel(flow.poses, i);
+    const br = breathOf(p);
+    $("now-breath").textContent = BREATH_LABEL[br];
+    $("now-breath").dataset.breath = br;
     $("now-icon").src = p.icon || "./img/sun.svg";
     $("now-icon").className = p.icon ? "" : "fallback";
     const nxt = flow.poses[i + 1];
@@ -312,6 +367,15 @@ function draw() {
   $("now-icon").style.opacity = 1 - fade;
   if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = counting ? `in ${left}` : `in ${left} beats`;
   $("step-next").classList.toggle("soon", counting);
+  if (counting && spokenFor !== i + 1) {
+    spokenFor = i + 1;
+    say(cueFor(i + 1));
+  }
+  const intent = INTENTIONS[settings.intention];
+  if (intent && !midSaid && b >= flow.totalBeats / 2 && !counting) {
+    midSaid = true;
+    say(intent[1]);
+  }
   const cd = $("countdown");
   if (!counting) cd.hidden = true;
   else if (cd.hidden || cd.textContent !== String(left)) {
@@ -351,6 +415,12 @@ function jumpTo(i) {
 
 async function start() {
   audio();
+  spokenFor = 0;
+  midSaid = false;
+  const intent = INTENTIONS[settings.intention];
+  $("intention-line").hidden = !intent;
+  $("intention-line").textContent = intent ? intent[0] : "";
+  say([intent?.[0], `Let's begin. ${cueFor(0)}`].filter(Boolean).join(" "));
   show("player");
   $("player").classList.remove("finished");
   $("done").hidden = true;
@@ -382,6 +452,8 @@ function finish() {
   if ($("player").classList.contains("finished")) return;
   $("player").classList.add("finished");
   recordDone();
+  say([INTENTIONS[settings.intention]?.[2], "Namaste."].filter(Boolean).join(" "));
+  $("now-breath").textContent = "";
   syncHearts();
   $("rate-up").setAttribute("aria-pressed", "false");
   $("rate-down").setAttribute("aria-pressed", "false");
@@ -400,11 +472,13 @@ function finish() {
 
 $("start").onclick = start;
 $("stop").onclick = () => {
+  window.speechSynthesis?.cancel();
   stop();
   show("preview");
 };
 $("pause").onclick = () => {
   if (pausedAt === null) {
+    window.speechSynthesis?.cancel();
     pausedAt = performance.now();
     $("pause").textContent = "▶";
   } else {

@@ -147,6 +147,7 @@ export function structure(walk, model, rand = Math.random) {
       }
       lastPairAt = out.length;
       i += 2;
+      while (ids[i] === ids[i - 2] && ids[i] !== undefined) i++;
       continue;
     }
     out.push({ id: ids[i], side: null, round: 1, rounds: 1 });

@@ -144,3 +144,16 @@ img.fallback { opacity: 0.35; }
 .fav-big { min-height: 52px; padding: 0 24px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 17px; font-weight: 600; }
 .fav-big[aria-pressed="true"] { background: #fff; color: var(--rose-deep); }
 .done-btn { min-height: 52px; width: 100%; border-radius: 16px; background: #fff; color: var(--rose-deep); font-size: 18px; font-weight: 700; }
+
+/* guidance */
+.breath { margin: 0; height: 26px; line-height: 26px; font-weight: 700; letter-spacing: 1px; font-size: 16px; }
+.breath[data-breath="inhale"] { color: #fff; }
+.breath[data-breath="exhale"] { color: var(--sun); }
+.breath[data-breath="breathe"], .breath[data-breath="rest"] { opacity: 0.75; font-weight: 600; }
+.intention-line { margin: 0; text-align: center; font-style: italic; opacity: 0.85; font-size: 14px; min-height: 18px; }
+.icon-wrap { width: 168px; height: 168px; }
+.icon-wrap img { width: 132px; height: 132px; }
+.countdown { font-size: 96px; }
+.now { gap: 4px; padding-top: 0; }
+.now h2 { font-size: 30px; }
+.beats { margin-top: 8px; }
