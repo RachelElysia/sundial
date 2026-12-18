@@ -133,8 +133,10 @@ export function structure(walk, model, rand = Math.random) {
     if (p.sided) {
       const block = [];
       while (i < ids.length && model.poses[ids[i]].sided && block.length < MAX_SIDE_BLOCK) block.push(ids[i++]);
-      for (const side of ["right", "left"])
-        block.forEach((id) => out.push({ id, side, round: side === "right" ? 1 : 2, rounds: 2 }));
+      block.forEach((id) => out.push({ id, side: "right", round: 1, rounds: 2 }));
+      const via = sideSwitch(model, block[block.length - 1], block[0]);
+      if (via) out.push({ id: via, side: null, round: 1, rounds: 1 });
+      block.forEach((id) => out.push({ id, side: "left", round: 2, rounds: 2 }));
       continue;
     }
     const b = ids[i + 1];
@@ -150,5 +152,38 @@ export function structure(walk, model, rand = Math.random) {
     out.push({ id: ids[i], side: null, round: 1, rounds: 1 });
     i++;
   }
+  return withBridges(out, model);
+}
+
+// Transitions teachers always break up with a connecting pose (from -> to: via).
+const BRIDGES = {
+  "halfway-lift": { "high-to-low-plank": "forward-fold", plank: "forward-fold" },
+};
+
+function withBridges(steps, model) {
+  const out = [];
+  steps.forEach((st, i) => {
+    const prev = out[out.length - 1];
+    const via = prev && BRIDGES[prev.id]?.[st.id];
+    if (via && model.poses[via]) out.push({ id: via, side: null, round: 1, rounds: 1 });
+    out.push(st);
+  });
   return out;
+}
+
+// How you get from the right side to the left: if the block starts from standing tall
+// (balances, Chair Twist, Standing Side Bend), come back to Mountain; if it starts in a
+// lunge stance (warriors, triangles, lunges) or ends in a pigeon or plank, go through Down Dog.
+// Seated and lying-down blocks just switch sides.
+const VIA_DOG = new Set(["half-pigeon", "king-pigeon", "splits"]);
+const TALL_STARTS = new Set(["side-body-stretch", "prayer-twist"]);
+function sideSwitch(model, lastId, firstId) {
+  const last = model.poses[lastId];
+  const first = model.poses[firstId];
+  const fromFeet = ["standing", "lunge", "squatting", "hands_and_feet"].includes(last.position) || VIA_DOG.has(lastId);
+  if (!fromFeet) return null;
+  const tall = first.level === "up" && (first.tags.includes("balance") || TALL_STARTS.has(firstId));
+  const via = tall ? "mountain-pose" : "downward-facing-dog";
+  if (via === lastId || via === firstId || !model.poses[via]) return null;
+  return via;
 }
