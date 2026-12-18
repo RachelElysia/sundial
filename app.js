@@ -94,32 +94,54 @@ $("reroll").onclick = makeFlow;
 $("back").onclick = () => show("setup");
 
 // ---------- player ----------
+// Timing runs on the wall clock (performance.now), not the audio clock: iPhones freeze
+// AudioContext time when Safari's audio is suspended or interrupted (e.g. by Spotify).
+// The click track is optional and only follows the wall clock.
 let ctx = null;
-let origin = 0;
+let startWall = 0;
+let pausedAt = null;
 let nextClick = 0;
 let timer = null;
 let raf = null;
 let wakeLock = null;
 let shownPose = -1;
 let soundOn = true;
-const beatDur = () => 60 / settings.bpm;
+const beatMs = () => 60000 / settings.bpm;
+const beatFloat = () => ((pausedAt ?? performance.now()) - startWall) / beatMs();
+const currentBeat = () => Math.max(0, Math.floor(beatFloat()));
 
-function click(time, accent) {
-  if (!soundOn) return;
+function audio() {
+  if (!ctx) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "ambient";
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch {
+      ctx = null;
+    }
+  }
+  if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  return ctx;
+}
+
+function click(when, accent) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.frequency.value = accent ? 1320 : 880;
-  gain.gain.setValueAtTime(accent ? 0.5 : 0.25, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+  gain.gain.setValueAtTime(accent ? 0.5 : 0.25, when);
+  gain.gain.exponentialRampToValueAtTime(0.001, when + 0.06);
   osc.connect(gain).connect(ctx.destination);
-  osc.start(time);
-  osc.stop(time + 0.07);
+  osc.start(when);
+  osc.stop(when + 0.07);
 }
 
 function schedule() {
-  const horizon = ctx.currentTime + 0.12;
-  while (nextClick < flow.totalBeats && origin + nextClick * beatDur() < horizon) {
-    click(origin + nextClick * beatDur(), flow.starts.includes(nextClick));
+  if (pausedAt !== null) return;
+  const now = performance.now();
+  const canPlay = soundOn && ctx && ctx.state === "running";
+  while (nextClick < flow.totalBeats) {
+    const at = startWall + nextClick * beatMs();
+    if (at > now + 120) break;
+    if (canPlay && at >= now - 30) click(ctx.currentTime + Math.max(0, (at - now) / 1000), flow.starts.includes(nextClick));
     nextClick++;
   }
 }
@@ -146,8 +168,8 @@ function fillStep(id, j) {
 
 ["step-prev", "step-next", "step-then"].forEach((id) => ($(id).onclick = () => jumpTo(Number($(id).dataset.index))));
 
-function render() {
-  const beat = Math.floor((ctx.currentTime - origin) / beatDur());
+function draw() {
+  const beat = Math.floor(beatFloat());
   if (beat >= flow.totalBeats) return finish();
   const b = Math.max(0, beat);
   const i = poseAt(b);
@@ -171,26 +193,39 @@ function render() {
   [...$("beats").children].forEach((dot, k) => (dot.className = k < within ? "done" : k === within ? "now" : ""));
   $("progress-bar").style.width = `${(100 * b) / flow.totalBeats}%`;
   $("clock").textContent = `${fmt((b * 60) / settings.bpm)} / ${fmt((flow.totalBeats * 60) / settings.bpm)}`;
-  raf = requestAnimationFrame(render);
+}
+
+function loop() {
+  draw();
+  if (!$("player").hidden && pausedAt === null) raf = requestAnimationFrame(loop);
+}
+
+function tick() {
+  schedule();
+  if (document.hidden || pausedAt !== null) return;
+  draw();
 }
 
 function jumpTo(i) {
   i = Math.max(0, Math.min(flow.poses.length - 1, i));
-  origin = ctx.currentTime - flow.starts[i] * beatDur();
+  const now = pausedAt ?? performance.now();
+  startWall = now - flow.starts[i] * beatMs();
   nextClick = flow.starts[i];
   shownPose = -1;
+  draw();
 }
 
 async function start() {
-  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-  await ctx.resume();
+  audio();
   show("player");
-  jumpTo(0);
-  origin += 0.3;
+  pausedAt = null;
+  shownPose = -1;
+  startWall = performance.now() + 400;
+  nextClick = 0;
   clearInterval(timer);
-  timer = setInterval(schedule, 25);
+  timer = setInterval(tick, 50);
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(render);
+  raf = requestAnimationFrame(loop);
   $("pause").textContent = "❚❚";
   try {
     wakeLock = await navigator.wakeLock?.request("screen");
@@ -202,7 +237,6 @@ function stop() {
   cancelAnimationFrame(raf);
   wakeLock?.release?.();
   wakeLock = null;
-  ctx?.suspend();
 }
 
 function finish() {
@@ -219,19 +253,19 @@ $("stop").onclick = () => {
   stop();
   show("preview");
 };
-$("pause").onclick = async () => {
-  if (ctx.state === "running") {
-    await ctx.suspend();
+$("pause").onclick = () => {
+  if (pausedAt === null) {
+    pausedAt = performance.now();
     $("pause").textContent = "▶";
   } else {
-    await ctx.resume();
+    startWall += performance.now() - pausedAt;
+    pausedAt = null;
+    audio();
     $("pause").textContent = "❚❚";
-    raf = requestAnimationFrame(render);
-    clearInterval(timer);
-    timer = setInterval(schedule, 25);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
   }
 };
-const currentBeat = () => Math.max(0, Math.floor((ctx.currentTime - origin) / beatDur()));
 $("prev").onclick = () => {
   const i = poseAt(currentBeat());
   jumpTo(currentBeat() - flow.starts[i] > 2 ? i : i - 1);
@@ -239,11 +273,15 @@ $("prev").onclick = () => {
 $("next").onclick = () => jumpTo(poseAt(currentBeat()) + 1);
 $("sound").onclick = () => {
   soundOn = !soundOn;
+  if (soundOn) audio();
   $("sound").setAttribute("aria-pressed", String(soundOn));
   $("sound").textContent = soundOn ? "♪ Click on" : "♪ Click off";
 };
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "visible" && !$("player").hidden && ctx?.state === "running") {
+  if (document.visibilityState === "visible" && !$("player").hidden) {
+    audio();
+    cancelAnimationFrame(raf);
+    if (pausedAt === null) raf = requestAnimationFrame(loop);
     try {
       wakeLock = await navigator.wakeLock?.request("screen");
     } catch {}
