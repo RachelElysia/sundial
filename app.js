@@ -20,7 +20,7 @@ document.querySelectorAll(".chips").forEach((group) => {
     const b = e.target.closest("button");
     if (!b) return;
     settings[field] = ["minutes", "pace"].includes(field) ? Number(b.dataset.value) : b.dataset.value;
-    if (field === "voice" && settings.voice !== "off") say("Hi, I'll guide your flow.");
+    if (field === "voice" && settings.voice !== "off") say([line("hi", "Hi, I'll guide your flow.")]);
     save();
     sync();
   });
@@ -162,6 +162,9 @@ const INTENTIONS = {
   strength: ["Today, let's connect to your inner strength.", "Steady breath, steady mind. You're stronger than you think.", "Remember this strength when you need it."],
 };
 
+// Spoken cues are clips pre-recorded with Kokoro (af_heart is Cory's voice; see
+// scripts/build_voice.py), played through the same AudioContext as the click track.
+// If a clip is missing or the audio context isn't running, the phone's built-in voice reads it.
 const FEMALE = ["samantha", "ava", "allison", "susan", "karen", "moira", "tessa", "serena", "zoe", "victoria", "fiona", "kate", "nicky", "joelle", "female", "zira", "aria", "jenny", "libby", "sonia", "google us english"];
 const MALE = ["daniel", "alex", "aaron", "arthur", "fred", "tom", "evan", "nathan", "oliver", "rishi", "lee", "gordon", "male", "david", "guy", "ryan", "google uk english male"];
 function pickVoice(kind) {
@@ -177,24 +180,96 @@ function pickVoice(kind) {
 }
 window.speechSynthesis?.addEventListener?.("voiceschanged", () => {});
 
-function say(text, { interrupt = true } = {}) {
-  if (settings.voice === "off" || !window.speechSynthesis || !text) return;
-  if (interrupt) speechSynthesis.cancel();
+function speakFallback(text) {
+  if (!window.speechSynthesis || !text) return;
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice(settings.voice);
   if (v) u.voice = v;
   u.rate = 0.85;
   u.pitch = settings.voice === "male" ? 0.9 : 1;
-  u.volume = 1;
   speechSynthesis.speak(u);
 }
 
+const clips = new Map();
+function clip(key) {
+  const id = `${settings.voice}/${key}`;
+  if (!clips.has(id)) {
+    const c = audio();
+    clips.set(
+      id,
+      c
+        ? fetch(`./voice/${id}.mp3`)
+            .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+            .then((b) => c.decodeAudioData(b))
+            .catch(() => (clips.delete(id), null))
+        : Promise.resolve(null),
+    );
+  }
+  return clips.get(id);
+}
+
+let voiceSources = [];
+let voiceSeq = 0;
+function hush() {
+  voiceSeq++;
+  voiceSources.forEach((s) => {
+    try {
+      s.stop();
+    } catch {}
+  });
+  voiceSources = [];
+  window.speechSynthesis?.cancel();
+}
+
+// parts: [{ key, text }] spoken back to back.
+async function say(parts, { interrupt = true } = {}) {
+  parts = parts.filter((x) => x && x.text);
+  if (settings.voice === "off" || !parts.length) return;
+  if (interrupt) hush();
+  const seq = voiceSeq;
+  const c = audio();
+  const buffers = await Promise.all(parts.map((x) => (x.key ? clip(x.key) : null)));
+  if (seq !== voiceSeq) return;
+  if (!c || c.state !== "running" || buffers.some((b) => !b)) {
+    speakFallback(parts.map((x) => x.text).join(" "));
+    return;
+  }
+  let at = c.currentTime + 0.02;
+  for (const b of buffers) {
+    const src = c.createBufferSource();
+    const gain = c.createGain();
+    gain.gain.value = 1;
+    src.buffer = b;
+    src.connect(gain).connect(c.destination);
+    src.start(at);
+    src.onended = () => (voiceSources = voiceSources.filter((s) => s !== src));
+    voiceSources.push(src);
+    at += b.duration + 0.25;
+  }
+}
+
+// "Inhale for 4." Breaths are 4 to 8 beats (see planBreaths); one clip per kind and length.
+const breathLine = (seg) => (seg ? line(`${seg.kind}-${seg.len}`, `${seg.kind === "inhale" ? "Inhale" : "Exhale"} for ${seg.len}.`) : null);
+
+// Pose name, then its first breath: "Cat." "Exhale for 4."
 function cueFor(i) {
   const p = flow.poses[i];
-  const b = flow.breaths?.[i]?.[0]?.kind;
   const side = p.side ? `, ${p.side} side` : "";
-  const lead = b === "inhale" ? "Inhale, " : b === "exhale" ? "Exhale, " : "";
-  return `${lead}${p.name}${side}.`;
+  return [line([p.id, p.side || ""].filter(Boolean).join("-"), `${p.name}${side}.`), breathLine(flow.breaths?.[i]?.[0])];
+}
+
+const intentLine = (n) => {
+  const t = INTENTIONS[settings.intention]?.[n];
+  return t ? { key: `intent-${settings.intention}-${n}`, text: t } : null;
+};
+const line = (key, text) => ({ key, text });
+
+// Fetch and decode every clip this flow can play, so cues start on time.
+function preloadVoice() {
+  if (settings.voice === "off" || !flow) return;
+  ["begin", "namaste", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
+  flow.poses.forEach((p) => clip([p.id, p.side || ""].filter(Boolean).join("-")));
+  new Set(flow.breaths.flat().map((sg) => `${sg.kind}-${sg.len}`)).forEach(clip);
 }
 
 // ---------- practice: stats, ratings, favorites (saved on this phone) ----------
@@ -415,7 +490,7 @@ function draw() {
     $("now-breath").dataset.seg = `${i}:${segAt}`;
     $("now-breath").textContent = `${BREATH_LABEL[seg.kind]} · ${seg.len} beats`;
     $("now-breath").dataset.breath = seg.kind;
-    if (segAt > 0 && segAt < segs.length - 1) say(seg.kind === "inhale" ? "Inhale." : "Exhale.");
+    if (segAt > 0 && segAt < segs.length - 1) say([breathLine(seg)]);
   }
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
@@ -432,7 +507,7 @@ function draw() {
   const intent = INTENTIONS[settings.intention];
   if (intent && !midSaid && b >= flow.totalBeats / 2 && !counting) {
     midSaid = true;
-    say(intent[1]);
+    say([intentLine(1)]);
   }
   const cd = $("countdown");
   if (!counting) cd.hidden = true;
@@ -480,7 +555,8 @@ async function start() {
   const intent = INTENTIONS[settings.intention];
   $("intention-line").hidden = !intent;
   $("intention-line").textContent = intent ? intent[0] : "";
-  say([intent?.[0], `Let's begin. ${cueFor(0)}`].filter(Boolean).join(" "));
+  preloadVoice();
+  say([intentLine(0), line("begin", "Let's begin."), ...cueFor(0)]);
   show("player");
   $("player").classList.remove("finished");
   $("done").hidden = true;
@@ -512,7 +588,7 @@ function finish() {
   if ($("player").classList.contains("finished")) return;
   $("player").classList.add("finished");
   recordDone();
-  say([INTENTIONS[settings.intention]?.[2], "Namaste."].filter(Boolean).join(" "));
+  say([intentLine(2), line("namaste", "Namaste.")]);
   $("now-breath").textContent = "";
   syncHearts();
   $("rate-up").setAttribute("aria-pressed", "false");
@@ -532,13 +608,13 @@ function finish() {
 
 $("start").onclick = start;
 $("stop").onclick = () => {
-  window.speechSynthesis?.cancel();
+  hush();
   stop();
   show("preview");
 };
 $("pause").onclick = () => {
   if (pausedAt === null) {
-    window.speechSynthesis?.cancel();
+    hush();
     pausedAt = performance.now();
     $("pause").textContent = "▶";
   } else {
