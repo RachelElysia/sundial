@@ -235,7 +235,8 @@ async function say(parts, { interrupt = true } = {}) {
     return;
   }
   let at = c.currentTime + 0.02;
-  for (const b of buffers) {
+  for (const [n, b] of buffers.entries()) {
+    if (n && parts[n].tight) at -= 0.17;
     const src = c.createBufferSource();
     const gain = c.createGain();
     gain.gain.value = 1;
@@ -248,14 +249,51 @@ async function say(parts, { interrupt = true } = {}) {
   }
 }
 
-// "Inhale for 4." Breaths are 4 to 8 beats (see planBreaths); one clip per kind and length.
-const breathLine = (seg) => (seg ? line(`${seg.kind}-${seg.len}`, `${seg.kind === "inhale" ? "Inhale" : "Exhale"} for ${seg.len}.`) : null);
+// Cues come in three phrasings. Poses that flow together (a run in the same position, like
+// Cat/Cow on hands and knees) keep one phrasing; moving to a new position starts the next
+// phrasing with "Now transition to" (see planVoice):
+//   0  "Inhale, Cow, for 4."           2  "Cow. Breathe in for 4."
+//   1  "Cow. Inhale for 4."               (later breaths in a pose: "Inhale for 6." / "Breathe in for 6.")
+// Breaths are 4 to 8 beats (see planBreaths). Every clip is pre-recorded by scripts/build_voice.py.
+const STYLES = 3;
+const BREATH_WORD = { inhale: ["Inhale", "Breathe in"], exhale: ["Exhale", "Breathe out"] };
+const poseKey = (p) => [p.id, p.side || ""].filter(Boolean).join("-");
+const poseText = (p) => `${p.name}${p.side ? `, ${p.side} side` : ""}`;
 
-// Pose name, then its first breath: "Cat." "Exhale for 4."
+// A lone Down Dog, lunge or squat between two runs is a pass-through, not a new section.
+const PASS_THROUGH = new Set(["hands_and_feet", "lunge", "squatting"]);
+function planVoice(f) {
+  let style = Math.floor(Math.random() * STYLES);
+  let section = f.poses[0]?.position;
+  const out = [];
+  for (let i = 0; i < f.poses.length; ) {
+    const pos = f.poses[i].position;
+    let end = i;
+    while (end + 1 < f.poses.length && f.poses[end + 1].position === pos) end++;
+    const major = end > i || !PASS_THROUGH.has(pos);
+    const moved = i > 0 && major && pos !== section;
+    if (moved) style = (style + 1) % STYLES;
+    if (major) section = pos;
+    for (let k = i; k <= end; k++) out.push({ style, moved: moved && k === i });
+    i = end + 1;
+  }
+  return out;
+}
+
+function breathLine(seg, style = 1) {
+  if (!seg) return null;
+  const soft = style === 2;
+  return line(`${soft ? "breathe-" : ""}${seg.kind}-${seg.len}`, `${BREATH_WORD[seg.kind][soft ? 1 : 0]} for ${seg.len}.`);
+}
+
 function cueFor(i) {
   const p = flow.poses[i];
-  const side = p.side ? `, ${p.side} side` : "";
-  return [line([p.id, p.side || ""].filter(Boolean).join("-"), `${p.name}${side}.`), breathLine(flow.breaths?.[i]?.[0])];
+  const seg = flow.breaths?.[i]?.[0];
+  const { style = 1, moved = false } = flow.voice?.[i] || {};
+  const lead = moved ? line("transition", "Now transition to") : null;
+  if (style === 0 && seg)
+    return [lead, { ...line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`), tight: !!lead }, { ...line(`for-${seg.len}`, `for ${seg.len}.`), tight: true }];
+  return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, breathLine(seg, style)];
 }
 
 const intentLine = (n) => {
@@ -268,8 +306,12 @@ const line = (key, text) => ({ key, text });
 function preloadVoice() {
   if (settings.voice === "off" || !flow) return;
   ["begin", "namaste", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
-  flow.poses.forEach((p) => clip([p.id, p.side || ""].filter(Boolean).join("-")));
-  new Set(flow.breaths.flat().map((sg) => `${sg.kind}-${sg.len}`)).forEach(clip);
+  const keys = new Set();
+  flow.poses.forEach((p, i) => {
+    cueFor(i).forEach((x) => x && keys.add(x.key));
+    flow.breaths[i].forEach((sg) => keys.add(breathLine(sg, flow.voice[i].style).key));
+  });
+  keys.forEach(clip);
 }
 
 // ---------- practice: stats, ratings, favorites (saved on this phone) ----------
@@ -490,7 +532,7 @@ function draw() {
     $("now-breath").dataset.seg = `${i}:${segAt}`;
     $("now-breath").textContent = `${BREATH_LABEL[seg.kind]} · ${seg.len} beats`;
     $("now-breath").dataset.breath = seg.kind;
-    if (segAt > 0 && segAt < segs.length - 1) say([breathLine(seg)]);
+    if (segAt > 0 && segAt < segs.length - 1) say([breathLine(seg, flow.voice[i].style)]);
   }
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
@@ -548,6 +590,7 @@ function jumpTo(i) {
 
 async function start() {
   flow.breaths = planBreaths(flow, settings.bpm);
+  flow.voice = planVoice(flow);
   $("now-breath").dataset.seg = "";
   audio();
   spokenFor = 0;
