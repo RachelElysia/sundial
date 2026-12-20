@@ -162,6 +162,15 @@ const INTENTIONS = {
   strength: ["Today, let's connect to your inner strength.", "Steady breath, steady mind. You're stronger than you think.", "Remember this strength when you need it."],
 };
 
+// Spoken before the first pose (about 12 seconds), about the chosen intention.
+const INTROS = {
+  none: "Welcome to your flow. Find a comfortable seat, or stand at the top of your mat. Close your eyes if that feels good. Take a deep breath in through your nose, and let it go. Let the day fall away. This time is yours.",
+  little: "Welcome. Today's flow is about noticing the little things. So often we rush right past them. As you move, feel your feet on the mat, the air on your skin, the sound of your breath. Take a slow breath in, and let it out.",
+  letgo: "Welcome. Today, we're practicing letting stress go. Whatever you've been carrying, you can set it down for the next few minutes. Breathe in deeply through your nose, and sigh it out through your mouth. With every exhale, let a little more go.",
+  gratitude: "Welcome. Today, let's move with gratitude. Your body carries you through every single day, and this practice is a way of saying thank you. Take a deep breath in, and as you breathe out, think of one thing you're grateful for right now.",
+  strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. Plant your feet, lengthen your spine, and take a strong breath in. Now, let it go.",
+};
+
 // Spoken cues are clips pre-recorded with Kokoro (af_heart is Cory's voice; see
 // scripts/build_voice.py), played through the same AudioContext as the click track.
 // If a clip is missing or the audio context isn't running, the phone's built-in voice reads it.
@@ -221,19 +230,22 @@ function hush() {
   window.speechSynthesis?.cancel();
 }
 
-// parts: [{ key, text }] spoken back to back.
+// parts: [{ key, text }] spoken back to back. Resolves to how many seconds the speech
+// lasts from now (an estimate when the phone's voice reads it), or 0 if nothing is said.
 async function say(parts, { interrupt = true } = {}) {
   parts = parts.filter((x) => x && x.text);
-  if (settings.voice === "off" || !parts.length) return;
+  if (settings.voice === "off" || !parts.length) return 0;
   if (interrupt) hush();
   const seq = voiceSeq;
   const c = audio();
   const buffers = await Promise.all(parts.map((x) => (x.key ? clip(x.key) : null)));
-  if (seq !== voiceSeq) return;
+  if (seq !== voiceSeq) return 0;
   if (!c || c.state !== "running" || buffers.some((b) => !b)) {
-    speakFallback(parts.map((x) => x.text).join(" "));
-    return;
+    const text = parts.map((x) => x.text).join(" ");
+    speakFallback(text);
+    return text.split(/\s+/).length / 2.3;
   }
+  const t0 = c.currentTime;
   let at = c.currentTime + 0.02;
   for (const [n, b] of buffers.entries()) {
     if (n && parts[n].tight) at -= 0.17;
@@ -247,6 +259,7 @@ async function say(parts, { interrupt = true } = {}) {
     voiceSources.push(src);
     at += b.duration + 0.25;
   }
+  return at - 0.25 - t0;
 }
 
 // Cues come in three phrasings. Poses that flow together (a run in the same position, like
@@ -301,11 +314,12 @@ const intentLine = (n) => {
   return t ? { key: `intent-${settings.intention}-${n}`, text: t } : null;
 };
 const line = (key, text) => ({ key, text });
+const introLine = () => line(`intro-${settings.intention in INTROS ? settings.intention : "none"}`, INTROS[settings.intention] || INTROS.none);
 
 // Fetch and decode every clip this flow can play, so cues start on time.
 function preloadVoice() {
   if (settings.voice === "off" || !flow) return;
-  ["begin", "namaste", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
+  [introLine().key, "begin", "namaste", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
   const keys = new Set();
   flow.poses.forEach((p, i) => {
     cueFor(i).forEach((x) => x && keys.add(x.key));
@@ -432,6 +446,7 @@ let startWall = 0;
 let practicedMs = 0;
 let spokenFor = -1;
 let midSaid = false;
+let introRun = 0;
 let lastTick = 0;
 let pausedAt = null;
 let nextClick = 0;
@@ -502,7 +517,44 @@ function fillStep(id, j) {
 
 ["step-prev", "step-next", "step-then"].forEach((id) => ($(id).onclick = () => jumpTo(Number($(id).dataset.index))));
 
+// Before the first pose (while the intro is spoken) the player shows a "Settle in" card
+// and counts down the last 3 beats into the first pose.
+function drawIntro() {
+  if (shownPose !== -2) {
+    shownPose = -2;
+    $("now-name").textContent = "Settle in";
+    $("now-sanskrit").textContent = "";
+    $("now-side").textContent = "";
+    $("now-breath").textContent = "";
+    $("now-breath").dataset.seg = "";
+    $("now-icon").src = "./img/sun.svg";
+    $("now-icon").className = "fallback";
+    $("now-icon").style.opacity = 1;
+    $("fade-icon").style.opacity = 0;
+    $("beats").replaceChildren();
+    fillStep("step-prev", -1);
+    fillStep("step-next", 0);
+    fillStep("step-then", 1);
+  }
+  const left = Math.ceil(-beatFloat());
+  const counting = Number.isFinite(left) && left <= 3;
+  $("step-next").querySelector("small").textContent = !Number.isFinite(left) ? "after the intro" : counting ? `in ${left}` : `in ${fmt(Math.ceil((left * 60) / settings.bpm))}`;
+  $("step-next").classList.toggle("soon", counting);
+  const cd = $("countdown");
+  if (!counting) cd.hidden = true;
+  else if (cd.hidden || cd.textContent !== String(left)) {
+    cd.textContent = left;
+    cd.hidden = false;
+    cd.classList.remove("pop");
+    void cd.offsetWidth;
+    cd.classList.add("pop");
+  }
+  $("progress-bar").style.width = "0%";
+  $("clock").textContent = `0:00 / ${fmt((flow.totalBeats * 60) / settings.bpm)}`;
+}
+
 function draw() {
+  if (beatFloat() < 0) return drawIntro();
   const beat = Math.floor(beatFloat());
   if (beat >= flow.totalBeats) return finish();
   const b = Math.max(0, beat);
@@ -582,6 +634,10 @@ function tick() {
 function jumpTo(i) {
   i = Math.max(0, Math.min(flow.poses.length - 1, i));
   const now = pausedAt ?? performance.now();
+  if (beatFloat() < 0) {
+    introRun++;
+    hush();
+  }
   startWall = now - flow.starts[i] * beatMs();
   nextClick = flow.starts[i];
   shownPose = -1;
@@ -599,13 +655,22 @@ async function start() {
   $("intention-line").hidden = !intent;
   $("intention-line").textContent = intent ? intent[0] : "";
   preloadVoice();
-  say([intentLine(0), line("begin", "Let's begin."), ...cueFor(0)]);
   show("player");
   $("player").classList.remove("finished");
   $("done").hidden = true;
   pausedAt = null;
   shownPose = -1;
-  startWall = performance.now() + 400;
+  // With the voice on, a short intro about the intention plays first and the flow
+  // starts when it ends. Until then startWall sits far ahead (the intro card shows).
+  const talking = settings.voice !== "off";
+  startWall = talking ? performance.now() + 3600e3 : performance.now() + 400;
+  if (talking) {
+    const run = ++introRun;
+    say([introLine(), line("begin", "Let's begin."), ...cueFor(0)]).then((secs) => {
+      if (run !== introRun || pausedAt !== null || beatFloat() >= 0) return;
+      startWall = performance.now() + Math.max(400, secs * 1000 + 300);
+    });
+  }
   practicedMs = 0;
   lastTick = performance.now();
   nextClick = 0;
@@ -651,6 +716,7 @@ function finish() {
 
 $("start").onclick = start;
 $("stop").onclick = () => {
+  introRun++;
   hush();
   stop();
   show("preview");
@@ -661,8 +727,14 @@ $("pause").onclick = () => {
     pausedAt = performance.now();
     $("pause").textContent = "▶";
   } else {
+    const inIntro = beatFloat() < 0;
     startWall += performance.now() - pausedAt;
     pausedAt = null;
+    if (inIntro) {
+      introRun++;
+      startWall = performance.now() + 3000;
+      say(cueFor(0));
+    }
     audio();
     $("pause").textContent = "❚❚";
     cancelAnimationFrame(raf);
@@ -673,7 +745,7 @@ $("prev").onclick = () => {
   const i = poseAt(currentBeat());
   jumpTo(currentBeat() - flow.starts[i] > 2 ? i : i - 1);
 };
-$("next").onclick = () => jumpTo(poseAt(currentBeat()) + 1);
+$("next").onclick = () => jumpTo(beatFloat() < 0 ? 0 : poseAt(currentBeat()) + 1);
 $("sound").onclick = () => {
   soundOn = !soundOn;
   if (soundOn) audio();
