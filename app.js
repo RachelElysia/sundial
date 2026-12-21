@@ -28,7 +28,10 @@ document.querySelectorAll(".chips").forEach((group) => {
     const b = e.target.closest("button");
     if (!b) return;
     settings[field] = ["minutes", "pace"].includes(field) ? Number(b.dataset.value) : b.dataset.value;
-    if (field === "voice" && settings.voice !== "off") say([line("hi", "Hi, I'll guide your flow.")]);
+    if (field === "voice" && settings.voice !== "off") {
+      say([line("hi", "Hi, I'll guide your flow.")]);
+      cacheVoice();
+    }
     save();
     sync();
   });
@@ -1212,6 +1215,16 @@ document.addEventListener("visibilitychange", async () => {
 
 // ---------- boot ----------
 if (IOS) $("silent-hint").hidden = false;
+
+// Offline: sw.js keeps the app and the chosen voice's clips on the phone (see sw.js), so
+// flows work with weak or no signal. The voice downloads once in the background (~14 MB).
+function cacheVoice() {
+  if (settings.voice === "off") return;
+  navigator.serviceWorker?.ready.then((reg) => reg.active?.postMessage({ type: "cache-voice", voice: settings.voice })).catch(() => {});
+}
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  navigator.serviceWorker.register("./sw.js").then(cacheVoice).catch(() => {});
+}
 const data = await fetch("./data.json").then((r) => r.json());
 model = train(data);
 renderPractice();
