@@ -11,11 +11,19 @@ const save = () => localStorage.setItem("sundial-settings", JSON.stringify(setti
 let model = null;
 let flow = null;
 
+// iPhones: Sundial plays as "ambient" audio so your music keeps going underneath, and
+// iOS mutes ambient audio when the phone is in Silent mode. There's no way for a web
+// page to read the switch, so the app says so on the setup screen and the "Settle in" card.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const SILENT_HINT = "No sound? Turn off Silent mode.";
+
 // ---------- setup ----------
+const syncChips = () =>
+  document.querySelectorAll(".chips").forEach((group) =>
+    group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value == settings[group.dataset.field]))));
 document.querySelectorAll(".chips").forEach((group) => {
   const field = group.dataset.field;
-  const sync = () =>
-    group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value == settings[field])));
+  const sync = syncChips;
   group.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -64,7 +72,11 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
 
 function makeFlow() {
   const targetBeats = settings.minutes * settings.bpm;
-  const made = generate(model, { targetBeats, maxDifficulty: settings.level, pace: settings.pace });
+  // Very long, fast flows of quick poses (45 min at 180 BPM is 1,000+ poses) can run out of
+  // ways to continue; holding each pose twice as long always works there.
+  const made =
+    generate(model, { targetBeats, maxDifficulty: settings.level, pace: settings.pace }) ||
+    (settings.pace < 2 ? generate(model, { targetBeats, maxDifficulty: settings.level, pace: 2 }) : null);
   if (!made) {
     alert("Couldn't build a flow with those settings. Try another length or level.");
     return;
@@ -678,6 +690,7 @@ const flowTitle = (f) => {
   return `${peak?.name ?? "Sundial"} flow`;
 };
 const DIFF = { beginner: 0, intermediate: 1, advanced: 2 };
+const INTENTION_NAMES = { little: "Little things", letgo: "Let stress go", gratitude: "Gratitude", strength: "Inner strength" };
 
 function toggleFav() {
   const favs = store.get(FAVS);
@@ -690,6 +703,8 @@ function toggleFav() {
       savedAt: Date.now(),
       minutes: Math.round((flow.totalBeats * 60) / settings.bpm / 60),
       level: settings.level,
+      bpm: settings.bpm,
+      intention: settings.intention,
       steps: stepsOf(flow),
     });
   store.set(FAVS, favs);
@@ -745,8 +760,22 @@ function renderPractice() {
       li.innerHTML = `<button type="button" class="fav-open"><strong></strong><small></small></button>
         <button type="button" class="fav-del" aria-label="Remove from favorites">✕</button>`;
       li.querySelector("strong").textContent = f.title + (f.rating === 1 ? " 👍" : f.rating === -1 ? " 👎" : "");
-      li.querySelector("small").textContent = `${new Date(f.savedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${f.minutes} min · ${f.level}`;
-      li.querySelector(".fav-open").onclick = () => showPreview(flowFromSteps(f.steps, f.key));
+      li.querySelector("small").textContent = [
+        new Date(f.savedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+        `${f.minutes} min`,
+        f.level,
+        f.bpm && `${f.bpm} BPM`,
+        INTENTION_NAMES[f.intention],
+      ].filter(Boolean).join(" · ");
+      // A favorite plays back at the tempo and intention it was saved with (older favorites,
+      // saved before Dec 20, keep whatever is set now).
+      li.querySelector(".fav-open").onclick = () => {
+        if (f.bpm) setBpm(f.bpm);
+        if (f.intention) settings.intention = f.intention;
+        save();
+        syncChips();
+        showPreview(flowFromSteps(f.steps, f.key));
+      };
       li.querySelector(".fav-del").onclick = () => {
         store.set(FAVS, store.get(FAVS).filter((x) => x.key !== f.key));
         renderPractice();
@@ -760,7 +789,11 @@ $("fav-preview").onclick = toggleFav;
 $("fav-done").onclick = toggleFav;
 $("rate-up").onclick = () => rate(1);
 $("rate-down").onclick = () => rate(-1);
-$("done-btn").onclick = () => show("setup");
+$("done-btn").onclick = () => {
+  hush();
+  keepAwake(false);
+  show("setup");
+};
 
 $("generate").onclick = makeFlow;
 $("reroll").onclick = makeFlow;
@@ -893,7 +926,7 @@ function drawIntro() {
   if (shownPose !== -2) {
     shownPose = -2;
     $("now-name").textContent = "Settle in";
-    $("now-sanskrit").textContent = "";
+    $("now-sanskrit").textContent = IOS ? SILENT_HINT : "";
     $("now-side").textContent = "";
     $("now-breath").textContent = "";
     $("now-breath").dataset.seg = "";
@@ -1110,6 +1143,8 @@ function finish() {
   $("player").classList.add("finished");
   recordDone();
   say([outroLine(), line("namaste", "Namaste.")]);
+  // Let the screen sleep again a minute after the flow ends (the closing talk is ~30 s).
+  setTimeout(() => $("player").classList.contains("finished") && keepAwake(false), 60000);
   $("now-breath").textContent = "";
   syncHearts();
   $("rate-up").setAttribute("aria-pressed", "false");
@@ -1176,6 +1211,7 @@ document.addEventListener("visibilitychange", async () => {
 });
 
 // ---------- boot ----------
+if (IOS) $("silent-hint").hidden = false;
 const data = await fetch("./data.json").then((r) => r.json());
 model = train(data);
 renderPractice();

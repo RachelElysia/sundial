@@ -47,6 +47,9 @@ function weightedPick(entries, rand) {
   return entries[entries.length - 1][0];
 }
 
+// The easier pose teachers offer in place of one above the level cap.
+const EASIER = {};
+
 const jumps = (a, b) => (a.level === "up" && b.level === "floor") || (a.level === "floor" && b.level === "up");
 
 export function generate(model, opts = {}) {
@@ -60,6 +63,23 @@ export function generate(model, opts = {}) {
   const maxRank = DIFFICULTY_RANK[maxDifficulty] ?? 1;
   const allowed = (id) => id === END || DIFFICULTY_RANK[model.poses[id].difficulty] <= maxRank;
   const beatsOf = (id) => model.poses[id].beats * pace;
+  // A pose above the level cap is stepped over, not a dead end: its weight goes to the poses
+  // that follow it in the classes (up to two poses deep). Without this, Beginner walks hit an
+  // intermediate pose like Chaturanga, run out of moves and end early, so Beginner flows of
+  // 20+ minutes always failed (Dec 20 audit).
+  const expand = (m, depth = 2) => {
+    const out = new Map();
+    for (const [next, count] of m) {
+      if (allowed(next)) out.set(next, (out.get(next) || 0) + count);
+      else if (EASIER[next] && allowed(EASIER[next])) out.set(EASIER[next], (out.get(EASIER[next]) || 0) + count);
+      else if (depth > 0 && model.first.has(next)) {
+        const after = expand(model.first.get(next), depth - 1);
+        const sum = [...after.values()].reduce((x, y) => x + y, 0);
+        for (const [id, c] of after) if (id !== END) out.set(id, (out.get(id) || 0) + (count * c) / sum);
+      }
+    }
+    return out;
+  };
 
   let best = null;
   for (let t = 0; t < tries; t++) {
@@ -70,8 +90,12 @@ export function generate(model, opts = {}) {
     const estimate = (id) => beatsOf(id) * (model.poses[id].sided ? 2 : 1);
     let total = flow.reduce((a, id) => a + estimate(id), 0);
     let ok = false;
+    // Dead ends (only "end of class" left before the flow is long enough) back up a pose and
+    // try another way; the long, fast flows used to fail here.
+    const dead = new Set();
+    let backs = 0;
 
-    while (flow.length < 1000) {
+    while (flow.length < 4000) {
       const a = flow[flow.length - 2];
       const b = flow[flow.length - 1];
       const progress = total / targetBeats;
@@ -79,13 +103,13 @@ export function generate(model, opts = {}) {
         const m = map.get(key);
         if (!m) return null;
         const entries = [];
-        for (const [next, count] of m) {
-          if (!allowed(next)) continue;
+        for (const [next, count] of expand(m)) {
           if (next === END) {
             if (progress >= 0.9) entries.push([END, count * (progress >= 1 ? 20 : 3)]);
             continue;
           }
           if (jumps(model.poses[b], model.poses[next])) continue;
+          if (dead.has(`${a}|${b}>${next}`)) continue;
           if (next === b && next === a) continue;
           const typical = model.phase.get(next) ?? 0.5;
           const fit = Math.exp(-6 * (typical - Math.min(progress, 1)) ** 2);
@@ -94,7 +118,13 @@ export function generate(model, opts = {}) {
         return weightedPick(entries, rand);
       };
       const next = pick(model.second, `${a}|${b}`) ?? pick(model.first, b);
-      if (!next) break;
+      if (!next) {
+        if (backs++ >= 200 || flow.length <= 3) break;
+        const gone = flow.pop();
+        total -= estimate(gone);
+        dead.add(`${flow[flow.length - 2]}|${flow[flow.length - 1]}>${gone}`);
+        continue;
+      }
       if (next === END) {
         ok = true;
         break;
