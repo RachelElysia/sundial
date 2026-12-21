@@ -97,34 +97,46 @@ function showPreview(f) {
 }
 
 // ---------- guidance: breath cues, voice, intentions ----------
-// One breath per movement, the way teachers count a vinyasa. Held poses just "breathe".
-const INHALE = new Set(["upward-salute", "halfway-lift", "upward-facing-dog", "cow", "cobra", "crescent-lunge", "crescent-moon", "warrior-1", "chair", "baby-back-bend", "upward-plank", "camel", "bridge", "wheel", "reverse-warrior", "side-body-stretch", "seated-side-bend", "sphinx", "locust", "fish"]);
-const EXHALE = new Set(["forward-fold", "high-to-low-plank", "downward-facing-dog", "cat", "childs-pose", "ragdoll", "seated-forward-fold", "head-to-knee", "pyramid", "prayer-twist", "revolved-crescent", "revolved-side-angle", "revolved-triangle", "supine-twist", "half-lord-of-the-fishes", "marichyasana", "low-lunge", "wide-leg-forward-fold", "knees-to-chest", "ball-pose", "squat-and-curl", "thread-the-needle"]);
+// The breath you move into each pose on, the way teachers cue it: folding, twisting,
+// sinking and releasing = exhale; reaching up, lifting, opening and backbending = inhale.
+// Only Mountain, Standing at Attention, Table Top, Easy Seat and Lotus are left neutral
+// (they take whichever breath comes next). Long holds then alternate breaths.
+const INHALE = new Set(["upward-salute", "halfway-lift", "upward-facing-dog", "cow", "cobra", "crescent-lunge", "crescent-moon", "warrior-1", "chair", "baby-back-bend", "upward-plank", "camel", "bridge", "wheel", "reverse-warrior", "side-body-stretch", "seated-side-bend", "sphinx", "locust", "fish", "plank", "side-plank", "wild-thing", "fallen-triangle", "headstand", "forearm-stand", "handstand", "pigeon", "king-pigeon", "bow", "staff", "boat", "half-boat", "shoulder-stand", "supported-bridge", "star", "warrior-2", "warrior-3", "half-moon", "tree", "dancer", "extended-hand-to-toe", "airplane-arms"]);
+const EXHALE = new Set(["forward-fold", "high-to-low-plank", "downward-facing-dog", "cat", "childs-pose", "ragdoll", "seated-forward-fold", "head-to-knee", "pyramid", "prayer-twist", "revolved-crescent", "revolved-side-angle", "revolved-triangle", "supine-twist", "half-lord-of-the-fishes", "marichyasana", "low-lunge", "wide-leg-forward-fold", "knees-to-chest", "ball-pose", "squat-and-curl", "thread-the-needle", "crow", "dolphin", "runners-lunge", "half-splits", "wide-leg-seated-forward-fold", "butterfly", "half-pigeon", "double-pigeon", "splits", "squat", "shiva-squat", "forward-bend-with-shoulder-opener", "gorilla", "big-toe-pose", "half-bound-lotus-forward-fold", "drinking-bird", "airplane", "full-airplane", "open-twist", "double-lunge", "humble-warrior", "extended-side-angle", "triangle", "horse", "toppling-tree", "eagle", "standing-splits", "plow", "happy-baby", "supine-figure-4", "reclined-bound-angle", "savasana"]);
 const entryBreath = (p) => (INHALE.has(p.id) ? "inhale" : EXHALE.has(p.id) ? "exhale" : null);
 const BREATH_LABEL = { inhale: "Inhale ↑", exhale: "Exhale ↓" };
 const flip = (k) => (k === "inhale" ? "exhale" : "inhale");
 
-// Every breath lasts 4 to 8 beats. Each pose's hold is split into equal breaths in that
-// range, aiming for about 4 seconds per breath at the current tempo. Flowing poses start
-// on their movement's breath (fold = exhale, lift = inhale); held poses carry on from the
+// Every breath lasts an even 4, 6 or 8 beats (2 when needed to keep the breath in step),
+// so breaths sit on 4/4 music.
+// Each pose's hold is split into even breaths, aiming for about 4 seconds per breath at
+// the current tempo. Flowing poses start on their movement's breath (fold = exhale, lift = inhale); held poses carry on from the
 // last breath. Returns, per pose, [{ start, len, kind }] with absolute beat starts.
 function planBreaths(f, bpm) {
-  const target = Math.min(8, Math.max(4, Math.round((4 * bpm) / 60)));
+  const target = Math.min(8, Math.max(4, 2 * Math.round((2 * bpm) / 60)));
   const split = (hold) => {
-    const minN = Math.max(1, Math.ceil(hold / 8));
-    const maxN = Math.max(minN, Math.floor(hold / 4));
+    const pairs = Math.floor(hold / 2);
+    const minN = Math.max(1, Math.ceil(pairs / 4));
+    const maxN = Math.max(minN, Math.floor(pairs / 2));
     let n = minN;
     for (let k = minN; k <= maxN; k++) if (Math.abs(hold / k - target) < Math.abs(hold / n - target)) n = k;
-    return Array.from({ length: n }, (_, k) => Math.floor((hold * (k + 1)) / n) - Math.floor((hold * k) / n));
+    return even(hold, n);
   };
-  // Change a pose's breath count by one (split an 8 into 4+4, or merge two short breaths)
-  // so the next movement still lands on its own breath without two inhales in a row.
+  // Change a pose's breath count by one (16 as 6+6+4 becomes 8+8, 12 as 6+6 becomes 4+4+4,
+  // 4 becomes 2+2) so the next movement still lands on its own breath without two inhales
+  // in a row. Every breath stays even, 2 to 8 beats; 2-beat breaths only appear here.
+  const even = (hold, n) => {
+    const pairs = hold / 2;
+    return Array.from({ length: n }, (_, k) => 2 * (Math.floor((pairs * (k + 1)) / n) - Math.floor((pairs * k) / n)));
+  };
   const reparity = (sizes) => {
-    const big = sizes.findIndex((x) => x >= 8);
-    if (big >= 0) return [...sizes.slice(0, big), sizes[big] / 2, sizes[big] / 2, ...sizes.slice(big + 1)];
-    for (let k = 0; k + 1 < sizes.length; k++)
-      if (sizes[k] + sizes[k + 1] <= 8) return [...sizes.slice(0, k), sizes[k] + sizes[k + 1], ...sizes.slice(k + 2)];
-    return null;
+    const hold = sizes.reduce((a, b) => a + b, 0);
+    const options = [sizes.length - 1, sizes.length + 1]
+      .filter((n) => n >= 1)
+      .map((n) => even(hold, n))
+      .filter((o) => o.every((x) => x >= 2 && x <= 8));
+    options.sort((a, b) => Math.min(...b) - Math.min(...a));
+    return options[0] ?? null;
   };
   const sizes = f.poses.map((p) => split(p.holdBeats));
   const first = [];
@@ -168,8 +180,26 @@ const INTROS = {
   little: "Welcome. Today's flow is about noticing the little things. So often we rush right past them. As you move, feel your feet on the mat, the air on your skin, the sound of your breath. Take a slow breath in, and let it out.",
   letgo: "Welcome. Today, we're practicing letting stress go. Whatever you've been carrying, you can set it down for the next few minutes. Breathe in deeply through your nose, and sigh it out through your mouth. With every exhale, let a little more go.",
   gratitude: "Welcome. Today, let's move with gratitude. Your body carries you through every single day, and this practice is a way of saying thank you. Take a deep breath in, and as you breathe out, think of one thing you're grateful for right now.",
-  strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. Plant your feet, lengthen your spine, and take a strong breath in. Now, let it go.",
+  strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. Find your ground, lengthen your spine, and take a strong breath in. Now, let it go.",
 };
+
+// After the intro: "We're going to start with Cat, so let's begin on our hands and knees."
+// One line per position; scripts/build_voice.py reads this block to record start-<pose id>.
+const START_PLACE = {
+  standing: "standing at the top of our mat",
+  squatting: "standing at the top of our mat",
+  seated: "in a comfortable seat",
+  supine: "lying on our backs",
+  prone: "lying on our bellies",
+  kneeling: "kneeling on our mat",
+  hands_and_knees: "on our hands and knees",
+  hands_and_feet: "on our hands and knees",
+  lunge: "on our hands and knees",
+  inversion: "on our hands and knees",
+  arm_balance: "on our hands and knees",
+};
+const startLine = (p) =>
+  line(`start-${p.id}`, `We're going to start with ${p.name}, so let's begin ${START_PLACE[p.position] || START_PLACE.standing}.`);
 
 // Spoken cues are clips pre-recorded with Kokoro (af_heart is Cory's voice; see
 // scripts/build_voice.py), played through the same AudioContext as the click track.
@@ -219,8 +249,10 @@ function clip(key) {
 
 let voiceSources = [];
 let voiceSeq = 0;
+let voiceEnd = 0;
 function hush() {
   voiceSeq++;
+  voiceEnd = 0;
   voiceSources.forEach((s) => {
     try {
       s.stop();
@@ -232,21 +264,27 @@ function hush() {
 
 // parts: [{ key, text }] spoken back to back. Resolves to how many seconds the speech
 // lasts from now (an estimate when the phone's voice reads it), or 0 if nothing is said.
-async function say(parts, { interrupt = true } = {}) {
+// queue: wait for whatever is being said to finish instead of cutting it off.
+// latest / fit: with queue, say nothing and resolve to -1 if it couldn't start within
+// `latest` seconds or couldn't finish within `fit` seconds.
+async function say(parts, { queue = false, latest = Infinity, fit = Infinity } = {}) {
   parts = parts.filter((x) => x && x.text);
   if (settings.voice === "off" || !parts.length) return 0;
-  if (interrupt) hush();
+  if (!queue) hush();
   const seq = voiceSeq;
   const c = audio();
   const buffers = await Promise.all(parts.map((x) => (x.key ? clip(x.key) : null)));
   if (seq !== voiceSeq) return 0;
   if (!c || c.state !== "running" || buffers.some((b) => !b)) {
+    if (queue && (latest < Infinity || fit < Infinity) && window.speechSynthesis?.speaking) return -1;
     const text = parts.map((x) => x.text).join(" ");
     speakFallback(text);
     return text.split(/\s+/).length / 2.3;
   }
   const t0 = c.currentTime;
-  let at = c.currentTime + 0.02;
+  let at = Math.max(c.currentTime + 0.02, queue ? voiceEnd : 0);
+  const length = buffers.reduce((a, b, n) => a + b.duration + 0.25 - (n && parts[n].tight ? 0.17 : 0), -0.25);
+  if (at - c.currentTime > latest || at + length - c.currentTime > fit) return -1;
   for (const [n, b] of buffers.entries()) {
     if (n && parts[n].tight) at -= 0.17;
     const src = c.createBufferSource();
@@ -259,6 +297,7 @@ async function say(parts, { interrupt = true } = {}) {
     voiceSources.push(src);
     at += b.duration + 0.25;
   }
+  voiceEnd = at - 0.1;
   return at - 0.25 - t0;
 }
 
@@ -267,11 +306,27 @@ async function say(parts, { interrupt = true } = {}) {
 // phrasing with "Now transition to" (see planVoice):
 //   0  "Inhale, Cow, for 4."           2  "Cow. Breathe in for 4."
 //   1  "Cow. Inhale for 4."               (later breaths in a pose: "Inhale for 6." / "Breathe in for 6.")
-// Breaths are 4 to 8 beats (see planBreaths). Every clip is pre-recorded by scripts/build_voice.py.
+// Breaths are 2, 4, 6 or 8 beats (see planBreaths). Every clip is pre-recorded by scripts/build_voice.py.
 const STYLES = 3;
 const BREATH_WORD = { inhale: ["Inhale", "Breathe in"], exhale: ["Exhale", "Breathe out"] };
 const poseKey = (p) => [p.id, p.side || ""].filter(Boolean).join("-");
 const poseText = (p) => `${p.name}${p.side ? `, ${p.side} side` : ""}`;
+
+// Changes of height get their own lead-in instead of "Now transition to":
+// coming up into an upright standing pose is "Rise up to", coming up off the floor
+// is "Come up to", and going lower (standing to the floor, a fold to Plank, Down Dog to
+// Child's Pose) is "Moving down to". Folds count as half-height, so Forward Fold to
+// Mountain rises, and Mountain to Forward Fold or Forward Fold to Halfway Lift says nothing extra.
+const LEADS = { rise: "Rise up to", come: "Come up to", down: "Moving down to" };
+const height = (p) =>
+  p.level === "up" ? (p.tags?.includes("forward_fold") || p.id === "halfway-lift" ? 1.5 : 2) : p.level === "mid" ? 1 : 0;
+function shiftOf(a, b) {
+  if (!a || !b) return null;
+  const ha = height(a), hb = height(b);
+  if (hb > ha) return hb === 2 ? "rise" : hb === 1 && ha === 0 ? "come" : null;
+  if (hb < ha) return hb <= 1 ? "down" : null;
+  return null;
+}
 
 // A lone Down Dog, lunge or squat between two runs is a pass-through, not a new section.
 const PASS_THROUGH = new Set(["hands_and_feet", "lunge", "squatting"]);
@@ -287,7 +342,7 @@ function planVoice(f) {
     const moved = i > 0 && major && pos !== section;
     if (moved) style = (style + 1) % STYLES;
     if (major) section = pos;
-    for (let k = i; k <= end; k++) out.push({ style, moved: moved && k === i });
+    for (let k = i; k <= end; k++) out.push({ style, moved: moved && k === i, shift: shiftOf(f.poses[k - 1], f.poses[k]) });
     i = end + 1;
   }
   return out;
@@ -302,9 +357,9 @@ function breathLine(seg, style = 1) {
 function cueFor(i) {
   const p = flow.poses[i];
   const seg = flow.breaths?.[i]?.[0];
-  const { style = 1, moved = false } = flow.voice?.[i] || {};
-  const lead = moved ? line("transition", "Now transition to") : null;
-  if (style === 0 && seg)
+  const { style = 1, moved = false, shift = null } = flow.voice?.[i] || {};
+  const lead = shift ? line(`lead-${shift}`, LEADS[shift]) : moved ? line("transition", "Now transition to") : null;
+  if (style === 0 && seg && !lead)
     return [lead, { ...line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`), tight: !!lead }, { ...line(`for-${seg.len}`, `for ${seg.len}.`), tight: true }];
   return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, breathLine(seg, style)];
 }
@@ -319,7 +374,7 @@ const introLine = () => line(`intro-${settings.intention in INTROS ? settings.in
 // Fetch and decode every clip this flow can play, so cues start on time.
 function preloadVoice() {
   if (settings.voice === "off" || !flow) return;
-  [introLine().key, "begin", "namaste", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
+  [introLine().key, startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
   const keys = new Set();
   flow.poses.forEach((p, i) => {
     cueFor(i).forEach((x) => x && keys.add(x.key));
@@ -584,7 +639,16 @@ function draw() {
     $("now-breath").dataset.seg = `${i}:${segAt}`;
     $("now-breath").textContent = `${BREATH_LABEL[seg.kind]} · ${seg.len} beats`;
     $("now-breath").dataset.breath = seg.kind;
-    if (segAt > 0 && segAt < segs.length - 1) say([breathLine(seg, flow.voice[i].style)]);
+    // Say each new breath after the first (the pose cue covers that one). It has to finish
+    // before the next pose is announced (3 beats before the change), so when "Inhale for 4."
+    // won't fit it says just "Inhale.", and 2-beat breaths are too quick to say at all.
+    if (segAt > 0 && seg.len >= 4) {
+      const beatSec = 60 / settings.bpm;
+      const fit = (segAt === segs.length - 1 && flow.poses[i + 1] ? seg.len - 3 : seg.len) * beatSec;
+      say([breathLine(seg, flow.voice[i].style)], { queue: true, fit }).then(
+        (r) => r < 0 && say([line(`word-${seg.kind}`, seg.kind === "inhale" ? "Inhale." : "Exhale.")], { queue: true, fit }),
+      );
+    }
   }
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
@@ -596,12 +660,13 @@ function draw() {
   $("step-next").classList.toggle("soon", counting);
   if (counting && spokenFor !== i + 1) {
     spokenFor = i + 1;
-    say(cueFor(i + 1));
+    // Wait for a breath cue to finish, but never more than a beat: the pose name matters most.
+    say(cueFor(i + 1), { queue: true, latest: 60 / settings.bpm }).then((r) => r < 0 && say(cueFor(i + 1)));
   }
   const intent = INTENTIONS[settings.intention];
   if (intent && !midSaid && b >= flow.totalBeats / 2 && !counting) {
     midSaid = true;
-    say([intentLine(1)]);
+    say([intentLine(1)], { queue: true });
   }
   const cd = $("countdown");
   if (!counting) cd.hidden = true;
@@ -666,7 +731,7 @@ async function start() {
   startWall = talking ? performance.now() + 3600e3 : performance.now() + 400;
   if (talking) {
     const run = ++introRun;
-    say([introLine(), line("begin", "Let's begin."), ...cueFor(0)]).then((secs) => {
+    say([introLine(), startLine(flow.poses[0]), breathLine(flow.breaths?.[0]?.[0], flow.voice?.[0]?.style)]).then((secs) => {
       if (run !== introRun || pausedAt !== null || beatFloat() >= 0) return;
       startWall = performance.now() + Math.max(400, secs * 1000 + 300);
     });
