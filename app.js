@@ -488,6 +488,44 @@ function breathLine(seg, style = 1) {
 
 // short: skip the lead-in ("Now transition to…"), for poses too quick to fit it.
 // tiny: just "Inhale, Cat," for the quickest poses (the card shows the count).
+// Just the breath word ("Inhale." / "Breathe in."), no count.
+function bareLine(seg, style = 1) {
+  if (!seg) return null;
+  const soft = style === 2;
+  return line(`${soft ? "breathe-" : ""}word-${seg.kind}`, `${BREATH_WORD[seg.kind][soft ? 1 : 0]}.`);
+}
+
+// Micro-cues (a TIPS how-to, then a REFLECT line on 16+ beat holds) are planned up front:
+// which breath of which pose each one lands on, only where it fits before the next pose cue
+// (rough length: 2.9 words a second, what the recorded clips average), reflections at least 20 seconds apart. A pose with a
+// micro-cue says no beat counts at all (Rachel: counts plus a micro-cue is too busy): its cue is
+// "Cow. Inhale.", the breath just before the micro-cue is silent, the others are bare words.
+function planMicro(f, bpm) {
+  const beatSec = 60 / bpm;
+  const est = (t) => t.split(/\s+/).length / 2.9 + 0.3;
+  const pool = reflections();
+  let n = 0;
+  let lastReflect = -Infinity;
+  return f.poses.map((p, i) => {
+    const segs = f.breaths[i];
+    const room = (k) => (f.starts[i] + p.holdBeats - segs[k].start - (f.poses[i + 1] ? 3 : 0)) * beatSec;
+    const usable = (k, t) => segs[k].len >= 4 && room(k) >= est(t);
+    const plan = {};
+    let from = 1;
+    if (p.holdBeats > 12 && TIPS[p.id]) {
+      const tip = line(`tip-${p.id}`, TIPS[p.id]);
+      const k = segs.findIndex((sg, k) => k >= 1 && usable(k, tip.text));
+      if (k > 0) (plan[k] = tip), (from = k + 2);
+    }
+    if (p.holdBeats >= 16 && pool.length) {
+      const r = pool[n % pool.length];
+      const k = segs.findIndex((sg, k) => k >= from && usable(k, r.text) && (sg.start - lastReflect) * beatSec >= 20);
+      if (k > 0) (plan[k] = r), (lastReflect = segs[k].start), n++;
+    }
+    return Object.keys(plan).length ? plan : null;
+  });
+}
+
 function cueFor(i, { short = false, tiny = false } = {}) {
   const p = flow.poses[i];
   const seg = flow.breaths?.[i]?.[0];
@@ -502,6 +540,10 @@ function cueFor(i, { short = false, tiny = false } = {}) {
         : and
           ? line(`lead-${and}`, and === "and" ? "And" : "And now,")
           : null;
+  if (flow.micro?.[i] && seg) {
+    if (style === 0 && !lead) return [line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`)];
+    return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, bareLine(seg, style)];
+  }
   if (style === 0 && seg && !lead)
     return [lead, { ...line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`), tight: !!lead }, { ...line(`for-${seg.len}`, `for ${seg.len}.`), tight: true }];
   return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, breathLine(seg, style)];
@@ -645,10 +687,6 @@ let ctx = null;
 let startWall = 0;
 let practicedMs = 0;
 let spokenFor = -1;
-let tipFor = -1;
-let reflectFor = -1;
-let reflectAt = 0;
-let reflectN = 0;
 let midSaid = false;
 let introRun = 0;
 let lastTick = 0;
@@ -791,30 +829,19 @@ function draw() {
     // Say each new breath after the first (the pose cue covers that one). It has to finish
     // before the next pose is announced (3 beats before the change), so when "Inhale for 4."
     // won't fit it says just "Inhale.", and 2-beat breaths are too quick to say at all.
-    // Holds longer than 12 beats also get one short how-to ("Grab opposite elbows and
-    // shake it out side to side.") after the breath, on the first breath it fits after; it may
-    // run over into the next breath (whose cue then stays quiet) but never into the next pose cue.
+    // Poses with a micro-cue (see planMicro) play it on its breath with no breath word at all.
     if (segAt > 0 && seg.len >= 4) {
       const beatSec = 60 / settings.bpm;
       const fit = (segAt === segs.length - 1 && flow.poses[i + 1] ? seg.len - 3 : seg.len) * beatSec;
       const breath = breathLine(seg, flow.voice[i].style);
-      // Just the breath word ("Inhale." / "Breathe in."), no count: for short breaths, and before a
-      // tip or reflection so you never hear the beats and the micro-cue together.
-      const soft = flow.voice[i].style === 2;
-      const bare = line(`${soft ? "breathe-" : ""}word-${seg.kind}`, `${BREATH_WORD[seg.kind][soft ? 1 : 0]}.`);
-      const word = () => say([bare], { queue: true, fit });
-      const tip = p.holdBeats > 12 && tipFor !== i && TIPS[p.id] ? line(`tip-${p.id}`, TIPS[p.id]) : null;
-      const pool = reflections();
-      const reflect =
-        !tip && p.holdBeats >= 16 && reflectFor !== i && (tipFor === i || !TIPS[p.id]) && performance.now() - reflectAt > 20000 && pool.length
-          ? pool[reflectN % pool.length]
-          : null;
-      const extra = tip || reflect;
-      const said = () => (tip ? (tipFor = i) : ((reflectFor = i), (reflectAt = performance.now()), reflectN++));
+      const bare = bareLine(seg, flow.voice[i].style);
       const room = (flow.starts[i] + p.holdBeats - seg.start - (flow.poses[i + 1] ? 3 : 0)) * beatSec;
-      (extra ? say([bare, extra], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : (said(), r))) : Promise.resolve(-2)).then(
-        (r) => r === -2 && say([breath], { queue: true, fit }).then((r) => r < 0 && word()),
-      );
+      const plan = flow.micro?.[i];
+      if (plan?.[segAt]) say([plan[segAt]], { queue: true, fit: room });
+      else if (plan?.[segAt + 1]) {
+        // stay quiet: the micro-cue comes on the next breath
+      } else if (plan) say([bare], { queue: true, fit });
+      else say([breath], { queue: true, fit }).then((r) => r < 0 && say([bare], { queue: true, fit }));
     }
   }
   const left = p.holdBeats - within;
@@ -887,13 +914,10 @@ function jumpTo(i) {
 async function start() {
   flow.breaths = planBreaths(flow, settings.bpm);
   flow.voice = planVoice(flow);
+  flow.micro = planMicro(flow, settings.bpm);
   $("now-breath").dataset.seg = "";
   audio();
   spokenFor = 0;
-  tipFor = -1;
-  reflectFor = -1;
-  reflectAt = 0;
-  reflectN = 0;
   midSaid = false;
   const intent = INTENTIONS[settings.intention];
   $("intention-line").hidden = !intent;
