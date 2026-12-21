@@ -174,14 +174,31 @@ const INTENTIONS = {
   strength: ["Today, let's connect to your inner strength.", "Steady breath, steady mind. You're stronger than you think.", "Remember this strength when you need it."],
 };
 
-// Spoken before the first pose (about 12 seconds), about the chosen intention.
+// Spoken before the first pose (about 35 seconds), about the chosen intention. It stays
+// position-neutral: startLine() then says where the first pose begins.
 const INTROS = {
-  none: "Welcome to your flow. Find a comfortable seat, or stand at the top of your mat. Close your eyes if that feels good. Take a deep breath in through your nose, and let it go. Let the day fall away. This time is yours.",
-  little: "Welcome. Today's flow is about noticing the little things. So often we rush right past them. As you move, feel your feet on the mat, the air on your skin, the sound of your breath. Take a slow breath in, and let it out.",
-  letgo: "Welcome. Today, we're practicing letting stress go. Whatever you've been carrying, you can set it down for the next few minutes. Breathe in deeply through your nose, and sigh it out through your mouth. With every exhale, let a little more go.",
-  gratitude: "Welcome. Today, let's move with gratitude. Your body carries you through every single day, and this practice is a way of saying thank you. Take a deep breath in, and as you breathe out, think of one thing you're grateful for right now.",
-  strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. Find your ground, lengthen your spine, and take a strong breath in. Now, let it go.",
+  none: "Welcome to your flow. Wherever you are right now, take a moment to arrive. Let your shoulders drop away from your ears, and soften your jaw. Close your eyes if that feels good. Take a deep breath in through your nose, filling your belly, your ribs, your chest. And let it all go. Notice how your body feels today, without trying to change anything. Maybe there's tightness, maybe there's ease. Both are welcome here. Let the day fall away. This time is yours.",
+  little: "Welcome. Today's flow is about noticing the little things. So often we rush right past them: the warmth of the sun, a good cup of coffee, a deep breath. Take a moment to arrive. Let your shoulders soften and your jaw relax. Notice the places your body touches the ground. Feel the air on your skin, and the quiet sound of your breath. Take a slow breath in through your nose, and let it out. As we move today, stay curious about the small details. They're where the good stuff lives.",
+  letgo: "Welcome. Today, we're practicing letting stress go. Whatever you've been carrying, the to-do list, the conversations, the worries, you can set it down for the next few minutes. It will be there later if you need it. Let your shoulders drop and your jaw unclench. Breathe in deeply through your nose, and sigh it out through your mouth. One more time, in, and let it go. With every exhale today, let a little more tension leave your body. You don't have to hold on to anything right now.",
+  gratitude: "Welcome. Today, let's move with gratitude. Your body carries you through every single day: it breathes for you, it heals, it holds the people you love. This practice is a way of saying thank you. Take a moment to arrive. Soften your shoulders and your face. Take a deep breath in, and as you breathe out, think of one thing you're grateful for right now. Something big, or something small. Hold it in your mind, and let it warm you as we begin to move.",
+  strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. It's already in you. Take a moment to arrive. Find your ground and lengthen your spine. Feel how the earth supports you. Take a strong breath in, filling yourself all the way up, and let it go. When a pose feels challenging today, come back to your breath. Steady breath, steady mind. That's where your strength lives.",
 };
+
+// Spoken during holds of 16 beats or more, after the how-to tip (one per pose, at least
+// 20 seconds apart): a thought on the class's intention, alternating with body awareness
+// ("body" alone when there's no intention). build_voice.py records reflect-<key>-<n>.
+const REFLECT = {
+  body: ["Notice where you feel this pose the most, and breathe into that space.", "Scan from your feet up to your jaw. Soften anything you don't need.", "Feel your breath move your ribs, front, sides and back.", "Let your face soften. Relax your jaw, and the space between your eyebrows.", "Notice the ground beneath you, holding you up.", "If your mind wanders, that's okay. Gently come back to your breath.", "Find the edge of the stretch, then back off, just a little.", "Let each exhale settle you a little deeper into the shape."],
+  little: ["Notice one small sensation you'd usually miss: a pulse, some warmth, the brush of air.", "Tiny adjustments matter. Shift your weight a little, and notice what changes.", "Listen to the sounds around you, near and far, without judging them.", "Feel the texture of the mat under your hands or feet."],
+  letgo: ["Find one place you're gripping, maybe your shoulders or your jaw, and let it go.", "With your next exhale, imagine the tension draining down into the floor.", "You don't have to hold everything right now. Just this breath.", "Let your thoughts pass like clouds. You don't need to follow them."],
+  gratitude: ["Thank the part of your body that's working hardest right now.", "Think of someone who makes your life easier, and send them a little thanks.", "Notice your breath. It's been with you all day, without asking for anything.", "Appreciate what your body can do today, exactly as it is."],
+  strength: ["Feel the muscles working to hold you here. That's your strength.", "When it gets hard, steady your breath. Strength is staying calm.", "Root down to rise up. Press into the ground, and feel it push back.", "You can do hard things. Stay with it, one more breath."],
+};
+function reflections() {
+  const body = REFLECT.body.map((t, n) => line(`reflect-body-${n}`, t));
+  const own = (REFLECT[settings.intention] || []).map((t, n) => line(`reflect-${settings.intention}-${n}`, t));
+  return own.length ? body.flatMap((b, n) => (own[n] ? [own[n], b] : [b])) : body;
+}
 
 // Spoken once, after the second breath, in any pose held longer than 12 beats
 // ("Ragdoll. Exhale for 6." ... "Exhale for 6. Grab opposite elbows and sway side to side.").
@@ -491,6 +508,7 @@ function preloadVoice() {
     [...cueFor(i), ...cueFor(i, { short: true }), ...cueFor(i, { tiny: true })].forEach((x) => x && keys.add(x.key));
     flow.breaths[i].forEach((sg) => keys.add(breathLine(sg, flow.voice[i].style).key));
     if (p.holdBeats > 12 && TIPS[p.id]) keys.add(`tip-${p.id}`);
+    if (p.holdBeats >= 16) reflections().forEach((x) => keys.add(x.key));
   });
   keys.forEach(clip);
 }
@@ -613,6 +631,9 @@ let startWall = 0;
 let practicedMs = 0;
 let spokenFor = -1;
 let tipFor = -1;
+let reflectFor = -1;
+let reflectAt = 0;
+let reflectN = 0;
 let midSaid = false;
 let introRun = 0;
 let lastTick = 0;
@@ -764,8 +785,15 @@ function draw() {
       const breath = breathLine(seg, flow.voice[i].style);
       const word = () => say([line(`word-${seg.kind}`, seg.kind === "inhale" ? "Inhale." : "Exhale.")], { queue: true, fit });
       const tip = p.holdBeats > 12 && tipFor !== i && TIPS[p.id] ? line(`tip-${p.id}`, TIPS[p.id]) : null;
+      const pool = reflections();
+      const reflect =
+        !tip && p.holdBeats >= 16 && reflectFor !== i && (tipFor === i || !TIPS[p.id]) && performance.now() - reflectAt > 20000 && pool.length
+          ? pool[reflectN % pool.length]
+          : null;
+      const extra = tip || reflect;
+      const said = () => (tip ? (tipFor = i) : ((reflectFor = i), (reflectAt = performance.now()), reflectN++));
       const room = (flow.starts[i] + p.holdBeats - seg.start - (flow.poses[i + 1] ? 3 : 0)) * beatSec;
-      (tip ? say([breath, tip], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : ((tipFor = i), r))) : Promise.resolve(-2)).then(
+      (extra ? say([breath, extra], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : (said(), r))) : Promise.resolve(-2)).then(
         (r) => r === -2 && say([breath], { queue: true, fit }).then((r) => r < 0 && word()),
       );
     }
@@ -844,6 +872,9 @@ async function start() {
   audio();
   spokenFor = 0;
   tipFor = -1;
+  reflectFor = -1;
+  reflectAt = 0;
+  reflectN = 0;
   midSaid = false;
   const intent = INTENTIONS[settings.intention];
   $("intention-line").hidden = !intent;
