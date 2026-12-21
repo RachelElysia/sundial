@@ -502,7 +502,7 @@ const introLine = () => line(`intro-${settings.intention in INTROS ? settings.in
 // Fetch and decode every clip this flow can play, so cues start on time.
 function preloadVoice() {
   if (settings.voice === "off" || !flow) return;
-  [introLine().key, startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
+  [introLine().key, startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", "breathe-word-inhale", "breathe-word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
   const keys = new Set();
   flow.poses.forEach((p, i) => {
     [...cueFor(i), ...cueFor(i, { short: true }), ...cueFor(i, { tiny: true })].forEach((x) => x && keys.add(x.key));
@@ -783,7 +783,11 @@ function draw() {
       const beatSec = 60 / settings.bpm;
       const fit = (segAt === segs.length - 1 && flow.poses[i + 1] ? seg.len - 3 : seg.len) * beatSec;
       const breath = breathLine(seg, flow.voice[i].style);
-      const word = () => say([line(`word-${seg.kind}`, seg.kind === "inhale" ? "Inhale." : "Exhale.")], { queue: true, fit });
+      // Just the breath word ("Inhale." / "Breathe in."), no count: for short breaths, and before a
+      // tip or reflection so you never hear the beats and the micro-cue together.
+      const soft = flow.voice[i].style === 2;
+      const bare = line(`${soft ? "breathe-" : ""}word-${seg.kind}`, `${BREATH_WORD[seg.kind][soft ? 1 : 0]}.`);
+      const word = () => say([bare], { queue: true, fit });
       const tip = p.holdBeats > 12 && tipFor !== i && TIPS[p.id] ? line(`tip-${p.id}`, TIPS[p.id]) : null;
       const pool = reflections();
       const reflect =
@@ -793,7 +797,7 @@ function draw() {
       const extra = tip || reflect;
       const said = () => (tip ? (tipFor = i) : ((reflectFor = i), (reflectAt = performance.now()), reflectN++));
       const room = (flow.starts[i] + p.holdBeats - seg.start - (flow.poses[i + 1] ? 3 : 0)) * beatSec;
-      (extra ? say([breath, extra], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : (said(), r))) : Promise.resolve(-2)).then(
+      (extra ? say([bare, extra], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : (said(), r))) : Promise.resolve(-2)).then(
         (r) => r === -2 && say([breath], { queue: true, fit }).then((r) => r < 0 && word()),
       );
     }
