@@ -1,1 +1,1 @@
-"af_heart" en-us 0.92
+{"af_kore": 0.1, "af_nicole": 0.9} en-us 0.9

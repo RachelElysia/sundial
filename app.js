@@ -167,6 +167,16 @@ function planBreaths(f, bpm) {
   });
 }
 
+// Spoken when the flow ends (about 30 seconds), before "Namaste." Each closes on its
+// intention; build_voice.py reads them with the intro's slower pauses.
+const OUTROS = {
+  none: "That's the end of our practice. Let your body be completely still, and let your breath find its own natural rhythm. Notice how you feel right now, compared to when you first arrived. Take one more deep breath in. And let it all go. Thank yourself for making this time. When you're ready, bring your hands together at your heart.",
+  little: "That's the end of our practice. Let your body be completely still, and let your breath find its own natural rhythm. Notice one small thing you feel right now: the weight of your body, the air on your skin. Take one more deep breath in. And let it all go. Carry that attention to the little things into the rest of your day. When you're ready, bring your hands together at your heart.",
+  letgo: "That's the end of our practice. Let your body be completely still, and let your breath find its own natural rhythm. Notice how much lighter you feel than when you first arrived. Take one more deep breath in. And let it all go. Whatever you were holding, you can leave it here on the mat. When you're ready, bring your hands together at your heart.",
+  gratitude: "That's the end of our practice. Let your body be completely still, and let your breath find its own natural rhythm. Think of everything your body just did for you, and thank it. Take one more deep breath in. And let it all go. Take that gratitude with you into the rest of your day. When you're ready, bring your hands together at your heart.",
+  strength: "That's the end of our practice. Let your body be completely still, and let your breath find its own natural rhythm. Feel the steadiness you built today, from the ground up. Take one more deep breath in. And let it all go. Remember this strength whenever you need it. When you're ready, bring your hands together at your heart.",
+};
+
 const INTENTIONS = {
   little: ["Today, let's notice the little things.", "Notice something small: your feet on the mat, the air on your skin.", "Carry that attention to the little things into the rest of your day."],
   letgo: ["Today, let's practice letting stress go.", "On each exhale, let a little more tension leave your body.", "Whatever you were holding, you can leave it here on the mat."],
@@ -185,20 +195,19 @@ const INTROS = {
 };
 
 // Spoken during holds of 16 beats or more, after the how-to tip (one per pose, at least
-// 20 seconds apart): a thought on the class's intention, alternating with body awareness
-// ("body" alone when there's no intention). build_voice.py records reflect-<key>-<n>.
+// 20 seconds apart). Mostly body awareness; a line on the class's intention is sprinkled in
+// on every 4th to 8th long pose (Rachel, Dec 20; see planMicro), none when there's no
+// intention. build_voice.py records reflect-<key>-<n>.
 const REFLECT = {
   body: ["Notice where you feel this pose the most, and breathe into that space.", "Scan from your feet up to your jaw. Soften anything you don't need.", "Feel your breath move your ribs, front, sides and back.", "Let your face soften. Relax your jaw, and the space between your eyebrows.", "Notice the ground beneath you, holding you up.", "If your mind wanders, that's okay. Gently come back to your breath.", "Find the edge of the stretch, then back off, just a little.", "Let each exhale settle you a little deeper into the shape."],
-  little: ["Notice one small sensation you'd usually miss: a pulse, some warmth, the brush of air.", "Tiny adjustments matter. Shift your weight a little, and notice what changes.", "Listen to the sounds around you, near and far, without judging them.", "Feel the texture of the mat under your hands or feet."],
-  letgo: ["Find one place you're gripping, maybe your shoulders or your jaw, and let it go.", "With your next exhale, imagine the tension draining down into the floor.", "You don't have to hold everything right now. Just this breath.", "Let your thoughts pass like clouds. You don't need to follow them."],
-  gratitude: ["Thank the part of your body that's working hardest right now.", "Think of someone who makes your life easier, and send them a little thanks.", "Notice your breath. It's been with you all day, without asking for anything.", "Appreciate what your body can do today, exactly as it is."],
-  strength: ["Feel the muscles working to hold you here. That's your strength.", "When it gets hard, steady your breath. Strength is staying calm.", "Root down to rise up. Press into the ground, and feel it push back.", "You can do hard things. Stay with it, one more breath."],
+  little: ["Notice one small sensation you'd usually miss: a pulse, some warmth, the brush of air.", "Tiny adjustments matter. Shift your weight a little, and notice what changes.", "Listen to the sounds around you, near and far, without judging them.", "Feel the texture of the mat under your hands or feet.", "Notice the rise and fall of your belly, one small breath at a time.", "Feel where your fingertips meet the mat. Even that small contact is grounding you.", "Notice the little pause at the top of your inhale, and at the bottom of your exhale.", "Bring your attention to just one part of your body, and stay curious about it."],
+  letgo: ["Find one place you're gripping, maybe your shoulders or your jaw, and let it go.", "With your next exhale, imagine the tension draining down into the floor.", "You don't have to hold everything right now. Just this breath.", "Let your thoughts pass like clouds. You don't need to follow them.", "Let your exhale be a little longer than your inhale, and let it carry something away.", "Notice what you're holding on to right now, and see if you can loosen your grip.", "There's nowhere else you need to be. Let this moment be enough.", "Soften your belly. Let go of the need to hold it in."],
+  gratitude: ["Thank the part of your body that's working hardest right now.", "Think of someone who makes your life easier, and send them a little thanks.", "Notice your breath. It's been with you all day, without asking for anything.", "Appreciate what your body can do today, exactly as it is.", "Feel your heart beating, steady and loyal, and thank it.", "Think of a small moment from today that made you smile.", "Thank your breath for carrying you through this practice.", "Let gratitude fill you on the inhale, and share it on the exhale."],
+  strength: ["Feel the muscles working to hold you here. That's your strength.", "When it gets hard, steady your breath. Strength is staying calm.", "Root down to rise up. Press into the ground, and feel it push back.", "You can do hard things. Stay with it, one more breath.", "Notice how much steadier you are than when you began.", "Your breath is your anchor. Hold it steady, and you hold steady.", "Strength is also softness. Find ease inside the effort.", "Stay here one more breath. You're more capable than you think."],
 };
-function reflections() {
-  const body = REFLECT.body.map((t, n) => line(`reflect-body-${n}`, t));
-  const own = (REFLECT[settings.intention] || []).map((t, n) => line(`reflect-${settings.intention}-${n}`, t));
-  return own.length ? body.flatMap((b, n) => (own[n] ? [own[n], b] : [b])) : body;
-}
+const bodyLines = () => REFLECT.body.map((t, n) => line(`reflect-body-${n}`, t));
+const intentionLines = () => (REFLECT[settings.intention] || []).map((t, n) => line(`reflect-${settings.intention}-${n}`, t));
+const reflections = () => [...bodyLines(), ...intentionLines()];
 
 // Spoken once, after the second breath, in any pose held longer than 12 beats
 // ("Ragdoll. Exhale for 6." ... "Exhale for 6. Grab opposite elbows and sway side to side.").
@@ -308,6 +317,9 @@ const TIPS = {
   "handstand": "Spread your fingers wide and stack your hips over your shoulders.",
 };
 
+// Spoken right after the intro (Rachel, Dec 20): breaths with no spoken count are usually 4 beats.
+const BREATH_NOTE = "One more thing. When I don't call out the breath, it's usually four beats in, and four beats out.";
+
 // After the intro: "We're going to start with Cat, so let's begin on our hands and knees."
 // One line per position; scripts/build_voice.py reads this block to record start-<pose id>.
 const START_PLACE = {
@@ -326,7 +338,7 @@ const START_PLACE = {
 const startLine = (p) =>
   line(`start-${p.id}`, `We're going to start with ${p.name}, so let's begin ${START_PLACE[p.position] || START_PLACE.standing}.`);
 
-// Spoken cues are clips pre-recorded with Kokoro (af_heart is Cory's voice; see
+// Spoken cues are clips pre-recorded with Kokoro (Kori is af_nicole + af_kore, Corey a george/michael/onyx blend; see
 // scripts/build_voice.py), played through the same AudioContext as the click track.
 // If a clip is missing or the audio context isn't running, the phone's built-in voice reads it.
 const FEMALE = ["samantha", "ava", "allison", "susan", "karen", "moira", "tessa", "serena", "zoe", "victoria", "fiona", "kate", "nicky", "joelle", "female", "zira", "aria", "jenny", "libby", "sonia", "google us english"];
@@ -503,8 +515,13 @@ function bareLine(seg, style = 1) {
 function planMicro(f, bpm) {
   const beatSec = 60 / bpm;
   const est = (t) => t.split(/\s+/).length / 2.9 + 0.3;
-  const pool = reflections();
-  let n = 0;
+  const body = bodyLines();
+  const own = intentionLines();
+  const gap = () => 4 + Math.floor(Math.random() * 5);
+  let nb = Math.floor(Math.random() * body.length);
+  let no = 0;
+  let long = 0;
+  let nextOwn = 2 + Math.floor(Math.random() * 3);
   let lastReflect = -Infinity;
   return f.poses.map((p, i) => {
     const segs = f.breaths[i];
@@ -512,18 +529,85 @@ function planMicro(f, bpm) {
     const usable = (k, t) => segs[k].len >= 4 && room(k) >= est(t);
     const plan = {};
     let from = 1;
+    const intent = p.holdBeats >= 16 && own.length && long + 1 >= nextOwn;
+    if (intent) {
+      // A due intention wins the pose: on a later breath if it fits, otherwise right after the
+      // pose is named (breath 0, leaving ~1.5 s for "Cow. Inhale.").
+      long++;
+      const r = own[no % own.length];
+      let k = segs.findIndex((sg, k) => k >= 1 && usable(k, r.text));
+      if (k < 0 && room(0) >= est(r.text) + 1.5) k = 0;
+      if (k >= 0) (plan[k] = r), no++, (nextOwn = long + gap()), (lastReflect = segs[k].start);
+      return Object.keys(plan).length ? plan : null;
+    }
     if (p.holdBeats > 12 && TIPS[p.id]) {
       const tip = line(`tip-${p.id}`, TIPS[p.id]);
       const k = segs.findIndex((sg, k) => k >= 1 && usable(k, tip.text));
       if (k > 0) (plan[k] = tip), (from = k + 2);
     }
-    if (p.holdBeats >= 16 && pool.length) {
-      const r = pool[n % pool.length];
+    if (p.holdBeats >= 16) {
+      long++;
+      const r = body[nb % body.length];
       const k = segs.findIndex((sg, k) => k >= from && usable(k, r.text) && (sg.start - lastReflect) * beatSec >= 20);
-      if (k > 0) (plan[k] = r), (lastReflect = segs[k].start), n++;
+      if (k > 0) (plan[k] = r), (lastReflect = segs[k].start), nb++;
     }
     return Object.keys(plan).length ? plan : null;
   });
+}
+
+// Spoken counts (Rachel, Dec 20): now and then the end of a long breath is counted out loud on
+// the beat, "Inhale for 8. … 5, 6, 7, 8" (or "4, 5, 6" for a 6-beat breath). Only on 6 and
+// 8-beat breaths, never on a pose with a micro-cue, one per pose at most, every other chance
+// and 15+ seconds apart so it stays occasional. When the counted breath ends the pose, the
+// next pose's cue waits for the "8" and plays on the change instead of 3 beats early (see
+// cueAfterCount), so that only happens when the next pose is long enough to hold its cue.
+// Returns the breath index to count for each pose, or -1.
+const COUNT_FROM = { 6: 4, 8: 5 };
+const cueAfterCount = (f, i) => !!f.poses[i + 1] && f.counts?.[i] === f.breaths[i].length - 1;
+function planCounts(f, bpm) {
+  let n = 0;
+  let last = -Infinity;
+  return f.poses.map((p, i) => {
+    if (f.micro?.[i]) return -1;
+    const segs = f.breaths[i];
+    // A later breath first: the first one starts under the pose's own cue, which can run long.
+    const ok = (sg, k) => COUNT_FROM[sg.len] && (k < segs.length - 1 || !f.poses[i + 1] || f.poses[i + 1].holdBeats >= 8);
+    const later = segs.findIndex((sg, k) => k > 0 && ok(sg, k));
+    const k = later > 0 ? later : segs.findIndex(ok);
+    if (k < 0 || ((segs[k].start - last) * 60) / bpm < 15 || n++ % 2) return -1;
+    last = segs[k].start;
+    return k;
+  });
+}
+
+// Plays the count clips (count-5…count-8, read fast so each fits in a beat) right on their
+// beats. Skipped when the tempo is too quick for the clips, when the phone's built-in voice is
+// standing in, or when something is still being said as the count would start.
+async function sayCount(seg) {
+  if (settings.voice === "off" || !COUNT_FROM[seg.len]) return;
+  const seq = voiceSeq;
+  const c = audio();
+  const nums = [];
+  for (let n = COUNT_FROM[seg.len]; n <= seg.len; n++) nums.push(n);
+  const bufs = await Promise.all(nums.map((n) => clip(`count-${n}`)));
+  if (seq !== voiceSeq || pausedAt !== null || !c || c.state !== "running" || bufs.some((b) => !b)) return;
+  if (Math.max(...bufs.map((b) => b.duration)) > 60 / settings.bpm + 0.02) return;
+  const now = performance.now();
+  const at = nums.map((n) => c.currentTime + (startWall + (seg.start + n - 1) * beatMs() - now) / 1000);
+  // If a cue is still running, start the count late ("6, 7, 8"), but never with fewer than 3
+  // numbers on an 8-beat breath or 2 on a 6.
+  const from = at.findIndex((t) => t >= c.currentTime + 0.05 && t >= voiceEnd);
+  if (from < 0 || nums.length - from < nums.length - 1) return;
+  bufs.forEach((b, k) => {
+    if (k < from) return;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    src.connect(c.destination);
+    src.start(at[k]);
+    src.onended = () => (voiceSources = voiceSources.filter((s) => s !== src));
+    voiceSources.push(src);
+  });
+  voiceEnd = Math.max(voiceEnd, at[at.length - 1] + bufs[bufs.length - 1].duration + 0.1);
 }
 
 function cueFor(i, { short = false, tiny = false } = {}) {
@@ -554,18 +638,21 @@ const intentLine = (n) => {
   return t ? { key: `intent-${settings.intention}-${n}`, text: t } : null;
 };
 const line = (key, text) => ({ key, text });
+const outroLine = () => line(`outro-${settings.intention in OUTROS ? settings.intention : "none"}`, OUTROS[settings.intention] || OUTROS.none);
 const introLine = () => line(`intro-${settings.intention in INTROS ? settings.intention : "none"}`, INTROS[settings.intention] || INTROS.none);
 
 // Fetch and decode every clip this flow can play, so cues start on time.
 function preloadVoice() {
   if (settings.voice === "off" || !flow) return;
-  [introLine().key, startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", "breathe-word-inhale", "breathe-word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
+  [introLine().key, outroLine().key, "breath-note", startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", "breathe-word-inhale", "breathe-word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
   const keys = new Set();
   flow.poses.forEach((p, i) => {
     [...cueFor(i), ...cueFor(i, { short: true }), ...cueFor(i, { tiny: true })].forEach((x) => x && keys.add(x.key));
     flow.breaths[i].forEach((sg) => keys.add(breathLine(sg, flow.voice[i].style).key));
     if (p.holdBeats > 12 && TIPS[p.id]) keys.add(`tip-${p.id}`);
     if (p.holdBeats >= 16) reflections().forEach((x) => keys.add(x.key));
+    const k = flow.counts?.[i] ?? -1;
+    if (k >= 0) for (let n = COUNT_FROM[flow.breaths[i][k].len]; n <= flow.breaths[i][k].len; n++) keys.add(`count-${n}`);
   });
   keys.forEach(clip);
 }
@@ -695,6 +782,8 @@ let nextClick = 0;
 let timer = null;
 let raf = null;
 let wakeLock = null;
+let wakeVideo = null;
+let awake = false;
 let shownPose = -1;
 let soundOn = true;
 const beatMs = () => 60000 / settings.bpm;
@@ -712,6 +801,45 @@ function audio() {
   }
   if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
   return ctx;
+}
+
+// Keep the screen on the whole time the player is open, paused or not, until Stop (Rachel,
+// Dec 20: the phone kept going to sleep mid-flow). The Wake Lock API is re-taken whenever the
+// phone drops it, and a tiny silent looping video plays alongside, because home-screen web
+// apps on iPhones before iOS 18.4 accept the lock but ignore it, while a playing video works.
+async function keepAwake(on) {
+  awake = on;
+  if (!on) {
+    wakeVideo?.pause();
+    const lock = wakeLock;
+    wakeLock = null;
+    lock?.release?.().catch?.(() => {});
+    return;
+  }
+  if (!wakeVideo) {
+    wakeVideo = document.createElement("video");
+    wakeVideo.src = "./awake.mp4";
+    wakeVideo.muted = true;
+    wakeVideo.loop = true;
+    wakeVideo.playsInline = true;
+    wakeVideo.setAttribute("playsinline", "");
+    wakeVideo.setAttribute("muted", "");
+    wakeVideo.setAttribute("aria-hidden", "true");
+    wakeVideo.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none";
+    document.body.append(wakeVideo);
+  }
+  wakeVideo.play().catch(() => {});
+  if (document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+  try {
+    const lock = await navigator.wakeLock?.request("screen");
+    if (!lock) return;
+    if (!awake) return lock.release();
+    wakeLock = lock;
+    lock.addEventListener("release", () => {
+      if (wakeLock === lock) wakeLock = null;
+      if (awake) setTimeout(() => awake && keepAwake(true), 1000);
+    });
+  } catch {}
 }
 
 function click(when, accent) {
@@ -830,6 +958,12 @@ function draw() {
     // before the next pose is announced (3 beats before the change), so when "Inhale for 4."
     // won't fit it says just "Inhale.", and 2-beat breaths are too quick to say at all.
     // Poses with a micro-cue (see planMicro) play it on its breath with no breath word at all.
+    if (segAt === 0 && flow.micro?.[i]?.[0]) {
+      // An intention planned on the first breath follows the pose cue.
+      const beatSec = 60 / settings.bpm;
+      const room = (p.holdBeats - (flow.poses[i + 1] ? 3 : 0)) * beatSec;
+      say([flow.micro[i][0]], { queue: true, fit: room });
+    }
     if (segAt > 0 && seg.len >= 4) {
       const beatSec = 60 / settings.bpm;
       const fit = (segAt === segs.length - 1 && flow.poses[i + 1] ? seg.len - 3 : seg.len) * beatSec;
@@ -843,6 +977,12 @@ function draw() {
       } else if (plan) say([bare], { queue: true, fit });
       else say([breath], { queue: true, fit }).then((r) => r < 0 && say([bare], { queue: true, fit }));
     }
+    // Counts are lined up a beat and a half ahead, after this breath's own line is scheduled.
+    if (flow.counts?.[i] === segAt && COUNT_FROM[seg.len]) {
+      const mark = `${i}:${segAt}`;
+      const wait = startWall + (seg.start + COUNT_FROM[seg.len] - 2.5) * beatMs() - performance.now();
+      setTimeout(() => $("now-breath").dataset.seg === mark && sayCount(seg), Math.max(0, wait));
+    }
   }
   const left = p.holdBeats - within;
   const counting = Boolean(flow.poses[i + 1]) && left <= 3;
@@ -852,7 +992,15 @@ function draw() {
   $("now-icon").style.opacity = 1 - fade;
   if (flow.poses[i + 1]) $("step-next").querySelector("small").textContent = counting ? `in ${left}` : `in ${left} beats`;
   $("step-next").classList.toggle("soon", counting);
-  if (counting && spokenFor !== i + 1) {
+  if (i > 0 && spokenFor !== i && within <= 1 && cueAfterCount(flow, i - 1)) {
+    // The last pose ended on a spoken count, so this pose's cue comes now, right after the "8".
+    spokenFor = i;
+    const beatSec = 60 / settings.bpm;
+    const fit = flow.poses[i + 1] ? (p.holdBeats - within - 3) * beatSec - 0.2 : Infinity;
+    const opts = { queue: true, latest: beatSec, fit };
+    say(cueFor(i, { short: true }), opts).then((r) => r < 0 && say(cueFor(i, { tiny: true })));
+  }
+  if (counting && spokenFor !== i + 1 && !cueAfterCount(flow, i)) {
     spokenFor = i + 1;
     // The cue has until the one after it starts (3 beats before the next change), so a long
     // lead-in like "Now transition to" only plays when the coming pose is long enough to
@@ -912,9 +1060,11 @@ function jumpTo(i) {
 }
 
 async function start() {
+  keepAwake(true);
   flow.breaths = planBreaths(flow, settings.bpm);
   flow.voice = planVoice(flow);
   flow.micro = planMicro(flow, settings.bpm);
+  flow.counts = planCounts(flow, settings.bpm);
   $("now-breath").dataset.seg = "";
   audio();
   spokenFor = 0;
@@ -934,7 +1084,7 @@ async function start() {
   startWall = talking ? performance.now() + 3600e3 : performance.now() + 400;
   if (talking) {
     const run = ++introRun;
-    say([introLine(), startLine(flow.poses[0]), breathLine(flow.breaths?.[0]?.[0], flow.voice?.[0]?.style)]).then((secs) => {
+    say([introLine(), line("breath-note", BREATH_NOTE), startLine(flow.poses[0]), breathLine(flow.breaths?.[0]?.[0], flow.voice?.[0]?.style)]).then((secs) => {
       if (run !== introRun || pausedAt !== null || beatFloat() >= 0) return;
       startWall = performance.now() + Math.max(400, secs * 1000 + 300);
     });
@@ -947,16 +1097,11 @@ async function start() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(loop);
   $("pause").textContent = "❚❚";
-  try {
-    wakeLock = await navigator.wakeLock?.request("screen");
-  } catch {}
 }
 
 function stop() {
   clearInterval(timer);
   cancelAnimationFrame(raf);
-  wakeLock?.release?.();
-  wakeLock = null;
 }
 
 function finish() {
@@ -964,7 +1109,7 @@ function finish() {
   if ($("player").classList.contains("finished")) return;
   $("player").classList.add("finished");
   recordDone();
-  say([intentLine(2), line("namaste", "Namaste.")]);
+  say([outroLine(), line("namaste", "Namaste.")]);
   $("now-breath").textContent = "";
   syncHearts();
   $("rate-up").setAttribute("aria-pressed", "false");
@@ -987,6 +1132,7 @@ $("stop").onclick = () => {
   introRun++;
   hush();
   stop();
+  keepAwake(false);
   show("preview");
 };
 $("pause").onclick = () => {
@@ -1025,9 +1171,7 @@ document.addEventListener("visibilitychange", async () => {
     audio();
     cancelAnimationFrame(raf);
     if (pausedAt === null) raf = requestAnimationFrame(loop);
-    try {
-      wakeLock = await navigator.wakeLock?.request("screen");
-    } catch {}
+    keepAwake(true);
   }
 });
 
