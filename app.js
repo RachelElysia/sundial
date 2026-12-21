@@ -183,6 +183,114 @@ const INTROS = {
   strength: "Welcome. Today, let's connect to your inner strength. Strength isn't only about muscles. It's showing up, staying steady, and breathing through the hard parts. Find your ground, lengthen your spine, and take a strong breath in. Now, let it go.",
 };
 
+// Spoken once, after the second breath, in any pose held longer than 12 beats
+// ("Ragdoll. Exhale for 6." ... "Exhale for 6. Grab opposite elbows and sway side to side.").
+// scripts/build_voice.py reads this block to record tip-<pose id>.
+const TIPS = {
+  "mountain-pose": "Press your feet down and let the crown of your head lift.",
+  "standing-at-attention": "Palms together at your heart. Stand tall and still.",
+  "upward-salute": "Reach your fingertips high and soften your shoulders.",
+  "side-body-stretch": "Lengthen through the side of your waist.",
+  "baby-back-bend": "Lift your heart and keep your neck long.",
+  "forward-fold": "Soften your knees, grab your elbows, and let your head hang heavy.",
+  "forward-bend-with-shoulder-opener": "Clasp your hands behind you and let your arms fall forward.",
+  "ragdoll": "Grab opposite elbows, and shake it out side to side.",
+  "halfway-lift": "Hands to your shins, and lengthen your spine forward.",
+  "gorilla": "Slide your hands under your feet and let your head hang.",
+  "big-toe-pose": "Hook your big toes, and pull gently to lengthen your spine.",
+  "half-bound-lotus-forward-fold": "Keep your standing leg strong and fold slowly.",
+  "chair": "Sit your hips back, and shift your weight into your heels.",
+  "airplane-arms": "Arms wide like wings, and lift through your chest.",
+  "prayer-twist": "Hook your elbow outside your knee and twist from your heart.",
+  "drinking-bird": "Hinge at your hips and keep your back long.",
+  "airplane": "Hips square to the floor, and reach back through your lifted heel.",
+  "full-airplane": "Find a spot to gaze at, and breathe steady.",
+  "crescent-lunge": "Sink your hips, and reach up through your fingertips.",
+  "crescent-moon": "Reach up and over, and feel the stretch along your side.",
+  "revolved-crescent": "Press your palms together and twist a little deeper on each exhale.",
+  "open-twist": "Open your arm up toward the sky and follow it with your gaze.",
+  "double-lunge": "Sink low and keep your chest lifted.",
+  "warrior-1": "Square your hips forward and press through your back heel.",
+  "warrior-2": "Front knee over your ankle, and gaze past your middle finger.",
+  "reverse-warrior": "Slide your back hand down your leg and reach up and back.",
+  "humble-warrior": "Let your shoulders fall inside your front knee, and let your head hang.",
+  "warrior-3": "Reach forward and back, long like a T.",
+  "extended-side-angle": "Reach your top arm long over your ear.",
+  "revolved-side-angle": "Hook your elbow and twist your heart open.",
+  "triangle": "Stack your shoulders and reach your top hand to the sky.",
+  "revolved-triangle": "Keep both legs strong and twist from your belly.",
+  "pyramid": "Hips square, and fold over your front leg.",
+  "wide-leg-forward-fold": "Let the crown of your head reach toward the floor.",
+  "star": "Spread your fingers and toes, and take up space.",
+  "horse": "Knees out over your toes, and sink a little lower.",
+  "tree": "Press your foot and leg into each other, and find a steady gaze.",
+  "toppling-tree": "Tip forward slowly, and keep your hips level.",
+  "eagle": "Wrap and squeeze, and sink a little lower.",
+  "dancer": "Kick your foot into your hand, and reach forward.",
+  "extended-hand-to-toe": "Stand tall through your supporting leg.",
+  "half-moon": "Stack your hips, and reach out through your lifted heel.",
+  "standing-splits": "Let your head hang, and lift your back leg high.",
+  "squat": "Press your elbows into your knees and lift your chest.",
+  "shiva-squat": "Find a steady spot to gaze at, and breathe.",
+  "ball-pose": "Hug yourself into a tight little ball.",
+  "squat-and-curl": "Tuck your chin and round your back.",
+  "high-to-low-plank": "Hug your elbows in tight to your ribs.",
+  "plank": "Press the floor away, and keep your belly strong.",
+  "upward-facing-dog": "Roll your shoulders back and lift your heart.",
+  "downward-facing-dog": "Pedal out your feet, bending one knee and then the other.",
+  "runners-lunge": "Let your hips sink toward the floor.",
+  "side-plank": "Lift your hips high, and reach your top arm up.",
+  "wild-thing": "Lift your hips and let your heart open toward the sky.",
+  "dolphin": "Walk your feet in, and press your forearms down.",
+  "table-top": "Wrists under shoulders, knees under hips.",
+  "cat": "Tuck your chin and round your back up to the ceiling.",
+  "cow": "Drop your belly and lift your gaze.",
+  "thread-the-needle": "Rest your shoulder and cheek on the mat and relax.",
+  "childs-pose": "Let your forehead rest, and breathe into your back.",
+  "low-lunge": "Let your hips sink forward and down.",
+  "half-splits": "Flex your front foot, and fold over your leg.",
+  "fallen-triangle": "Lift your hips, and reach your top arm overhead.",
+  "camel": "Hands to your lower back, and lift your heart.",
+  "easy-seat": "Sit tall, and let your hands rest on your knees.",
+  "seated-side-bend": "Ground down through your sitting bones and reach over.",
+  "staff": "Flex your feet and sit up tall.",
+  "lotus": "Sit tall and soften your shoulders.",
+  "seated-forward-fold": "Lead with your heart and let your back round only at the end.",
+  "head-to-knee": "Fold over your straight leg, and let your neck relax.",
+  "wide-leg-seated-forward-fold": "Walk your hands forward a little more with each exhale.",
+  "butterfly": "Hold your feet, and let your knees fall open.",
+  "marichyasana": "Hug your knee, and twist a little deeper on each exhale.",
+  "half-lord-of-the-fishes": "Lengthen up as you breathe in, and twist as you breathe out.",
+  "boat": "Lift your chest and balance on your sitting bones.",
+  "half-boat": "Keep your shins lifted and your belly strong.",
+  "upward-plank": "Press up through your hands and lift your hips.",
+  "half-pigeon": "Fold forward over your front leg and let your hips sink.",
+  "double-pigeon": "Stack your shins, and flex your feet.",
+  "pigeon": "Square your hips and lift your chest.",
+  "king-pigeon": "Reach back for your foot, and lift your heart.",
+  "splits": "Use your hands for support and breathe into it.",
+  "cobra": "Press your hips down and lift with your back, not your hands.",
+  "sphinx": "Forearms down, and let your shoulders soften away from your ears.",
+  "locust": "Lift your chest and legs, and reach back through your toes.",
+  "bow": "Kick your feet into your hands to lift your chest.",
+  "knees-to-chest": "Hug your knees in, and rock gently side to side.",
+  "bridge": "Press into your feet, and lift your hips.",
+  "wheel": "Press into your hands and feet, and lift your heart.",
+  "supported-bridge": "Let your hips rest on the block and relax.",
+  "fish": "Lift your heart and let your head gently tilt back.",
+  "reclined-bound-angle": "Let your knees fall open, and rest your hands on your belly.",
+  "supine-figure-4": "Cross your ankle over your knee and draw your legs in.",
+  "supine-twist": "Let your knees fall to one side and look the other way.",
+  "happy-baby": "Grab your feet and gently rock side to side.",
+  "shoulder-stand": "Support your back with your hands and lift your legs.",
+  "plow": "Let your toes reach toward the floor behind you.",
+  "savasana": "Let your whole body be heavy. There's nothing left to do.",
+  "crow": "Lean forward and squeeze your knees into your arms.",
+  "headstand": "Press your forearms down, and lift through your legs.",
+  "forearm-stand": "Press your forearms down and keep your belly strong.",
+  "handstand": "Spread your fingers wide and stack your hips over your shoulders.",
+};
+
 // After the intro: "We're going to start with Cat, so let's begin on our hands and knees."
 // One line per position; scripts/build_voice.py reads this block to record start-<pose id>.
 const START_PLACE = {
@@ -354,11 +462,14 @@ function breathLine(seg, style = 1) {
   return line(`${soft ? "breathe-" : ""}${seg.kind}-${seg.len}`, `${BREATH_WORD[seg.kind][soft ? 1 : 0]} for ${seg.len}.`);
 }
 
-function cueFor(i) {
+// short: skip the lead-in ("Now transition to…"), for poses too quick to fit it.
+// tiny: just "Inhale, Cat," for the quickest poses (the card shows the count).
+function cueFor(i, { short = false, tiny = false } = {}) {
   const p = flow.poses[i];
   const seg = flow.breaths?.[i]?.[0];
+  if (tiny && seg) return [line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`)];
   const { style = 1, moved = false, shift = null } = flow.voice?.[i] || {};
-  const lead = shift ? line(`lead-${shift}`, LEADS[shift]) : moved ? line("transition", "Now transition to") : null;
+  const lead = short ? null : shift ? line(`lead-${shift}`, LEADS[shift]) : moved ? line("transition", "Now transition to") : null;
   if (style === 0 && seg && !lead)
     return [lead, { ...line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`), tight: !!lead }, { ...line(`for-${seg.len}`, `for ${seg.len}.`), tight: true }];
   return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, breathLine(seg, style)];
@@ -377,8 +488,9 @@ function preloadVoice() {
   [introLine().key, startLine(flow.poses[0]).key, "begin", "namaste", "word-inhale", "word-exhale", ...[0, 1, 2].map((n) => intentLine(n)?.key)].filter(Boolean).forEach(clip);
   const keys = new Set();
   flow.poses.forEach((p, i) => {
-    cueFor(i).forEach((x) => x && keys.add(x.key));
+    [...cueFor(i), ...cueFor(i, { short: true }), ...cueFor(i, { tiny: true })].forEach((x) => x && keys.add(x.key));
     flow.breaths[i].forEach((sg) => keys.add(breathLine(sg, flow.voice[i].style).key));
+    if (p.holdBeats > 12 && TIPS[p.id]) keys.add(`tip-${p.id}`);
   });
   keys.forEach(clip);
 }
@@ -500,6 +612,7 @@ let ctx = null;
 let startWall = 0;
 let practicedMs = 0;
 let spokenFor = -1;
+let tipFor = -1;
 let midSaid = false;
 let introRun = 0;
 let lastTick = 0;
@@ -642,11 +755,18 @@ function draw() {
     // Say each new breath after the first (the pose cue covers that one). It has to finish
     // before the next pose is announced (3 beats before the change), so when "Inhale for 4."
     // won't fit it says just "Inhale.", and 2-beat breaths are too quick to say at all.
+    // Holds longer than 12 beats also get one short how-to ("Grab opposite elbows and
+    // shake it out side to side.") after the breath, on the first breath it fits after; it may
+    // run over into the next breath (whose cue then stays quiet) but never into the next pose cue.
     if (segAt > 0 && seg.len >= 4) {
       const beatSec = 60 / settings.bpm;
       const fit = (segAt === segs.length - 1 && flow.poses[i + 1] ? seg.len - 3 : seg.len) * beatSec;
-      say([breathLine(seg, flow.voice[i].style)], { queue: true, fit }).then(
-        (r) => r < 0 && say([line(`word-${seg.kind}`, seg.kind === "inhale" ? "Inhale." : "Exhale.")], { queue: true, fit }),
+      const breath = breathLine(seg, flow.voice[i].style);
+      const word = () => say([line(`word-${seg.kind}`, seg.kind === "inhale" ? "Inhale." : "Exhale.")], { queue: true, fit });
+      const tip = p.holdBeats > 12 && tipFor !== i && TIPS[p.id] ? line(`tip-${p.id}`, TIPS[p.id]) : null;
+      const room = (flow.starts[i] + p.holdBeats - seg.start - (flow.poses[i + 1] ? 3 : 0)) * beatSec;
+      (tip ? say([breath, tip], { queue: true, fit: room }).then((r) => (r < 0 ? -2 : ((tipFor = i), r))) : Promise.resolve(-2)).then(
+        (r) => r === -2 && say([breath], { queue: true, fit }).then((r) => r < 0 && word()),
       );
     }
   }
@@ -660,8 +780,16 @@ function draw() {
   $("step-next").classList.toggle("soon", counting);
   if (counting && spokenFor !== i + 1) {
     spokenFor = i + 1;
-    // Wait for a breath cue to finish, but never more than a beat: the pose name matters most.
-    say(cueFor(i + 1), { queue: true, latest: 60 / settings.bpm }).then((r) => r < 0 && say(cueFor(i + 1)));
+    // The cue has until the one after it starts (3 beats before the next change), so a long
+    // lead-in like "Now transition to" only plays when the coming pose is long enough to
+    // hold it; quick poses get the short cue, and the quickest just "Inhale, Cat,". Wait for a breath cue to finish, but never
+    // more than a beat: the pose name matters most.
+    const beatSec = 60 / settings.bpm;
+    const fit = flow.poses[i + 2] ? (flow.poses[i + 1].holdBeats + left - 3) * beatSec - 0.2 : Infinity;
+    const opts = { queue: true, latest: beatSec, fit };
+    say(cueFor(i + 1), opts)
+      .then((r) => (r < 0 ? say(cueFor(i + 1, { short: true }), opts) : r))
+      .then((r) => r < 0 && say(cueFor(i + 1, { tiny: true })));
   }
   const intent = INTENTIONS[settings.intention];
   if (intent && !midSaid && b >= flow.totalBeats / 2 && !counting) {
@@ -715,6 +843,7 @@ async function start() {
   $("now-breath").dataset.seg = "";
   audio();
   spokenFor = 0;
+  tipFor = -1;
   midSaid = false;
   const intent = INTENTIONS[settings.intention];
   $("intention-line").hidden = !intent;
