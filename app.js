@@ -458,6 +458,7 @@ const PASS_THROUGH = new Set(["hands_and_feet", "lunge", "squatting"]);
 function planVoice(f) {
   let style = Math.floor(Math.random() * STYLES);
   let section = f.poses[0]?.position;
+  let plain = 0;
   const out = [];
   for (let i = 0; i < f.poses.length; ) {
     const pos = f.poses[i].position;
@@ -467,7 +468,13 @@ function planVoice(f) {
     const moved = i > 0 && major && pos !== section;
     if (moved) style = (style + 1) % STYLES;
     if (major) section = pos;
-    for (let k = i; k <= end; k++) out.push({ style, moved: moved && k === i, shift: shiftOf(f.poses[k - 1], f.poses[k]) });
+    for (let k = i; k <= end; k++) {
+      const shift = shiftOf(f.poses[k - 1], f.poses[k]);
+      const first = moved && k === i;
+      // Every third cue with no other lead-in gets a soft "And now," / "And" so the poses link up.
+      const and = k > 0 && !first && !shift && ++plain % 3 === 0 ? (plain % 2 ? "and" : "and-now") : null;
+      out.push({ style, moved: first, shift, and });
+    }
     i = end + 1;
   }
   return out;
@@ -485,8 +492,16 @@ function cueFor(i, { short = false, tiny = false } = {}) {
   const p = flow.poses[i];
   const seg = flow.breaths?.[i]?.[0];
   if (tiny && seg) return [line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`)];
-  const { style = 1, moved = false, shift = null } = flow.voice?.[i] || {};
-  const lead = short ? null : shift ? line(`lead-${shift}`, LEADS[shift]) : moved ? line("transition", "Now transition to") : null;
+  const { style = 1, moved = false, shift = null, and = null } = flow.voice?.[i] || {};
+  const lead = short
+    ? null
+    : shift
+      ? line(`lead-${shift}`, LEADS[shift])
+      : moved
+        ? line("transition", "Now transition to")
+        : and
+          ? line(`lead-${and}`, and === "and" ? "And" : "And now,")
+          : null;
   if (style === 0 && seg && !lead)
     return [lead, { ...line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`), tight: !!lead }, { ...line(`for-${seg.len}`, `for ${seg.len}.`), tight: true }];
   return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, breathLine(seg, style)];
