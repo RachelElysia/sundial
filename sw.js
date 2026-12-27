@@ -8,7 +8,7 @@
 //   voice/<voice>/index.json (clip text) and voice.txt (voice recipe) with the copies saved
 //   last time and only fetches clips that are new or changed, so a re-recording doesn't mean
 //   downloading all 14 MB again.
-const BUILD = "819750a2dd";
+const BUILD = "c25c7f3997";
 const SHELL = `sundial-shell-${BUILD}`;
 const VOICE = "sundial-voice";
 const SHELL_FILES = ["./", "./index.html", "./app.js", "./generator.js", "./app.css", "./data.json", "./manifest.webmanifest", "./awake.mp4"];

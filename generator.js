@@ -33,7 +33,15 @@ export function train(data) {
     });
   }
   const phase = new Map([...phaseSum].map(([id, sum]) => [id, sum / phaseCount.get(id)]));
-  return { poses, second, first, starts, phase };
+  // How each class winds down: its last stretch on the floor, through Savasana.
+  const endings = [];
+  for (const { poses: s } of data.sequences) {
+    if (s[s.length - 1] !== "savasana") continue;
+    let from = s.length - 1;
+    while (from > 0 && poses[s[from - 1]].level === "floor") from--;
+    endings.push(s.slice(from));
+  }
+  return { poses, second, first, starts, phase, endings };
 }
 
 function weightedPick(entries, rand) {
@@ -47,8 +55,15 @@ function weightedPick(entries, rand) {
   return entries[entries.length - 1][0];
 }
 
-// The easier pose teachers offer in place of one above the level cap.
-const EASIER = {};
+// The easier pose teachers offer in place of one above the level cap. The walk still follows
+// the original pose's neighbours; the swap happens when the flow is laid out (see structure).
+const EASIER = { "high-to-low-plank": "plank" };
+
+// Poses that hold a flow together, so they may come back often. Anything else gets less likely
+// for a while after it's been done (FADE per time it's in the last RECENT poses).
+const GLUE = new Set(["downward-facing-dog", "upward-facing-dog", "high-to-low-plank", "forward-fold", "halfway-lift", "mountain-pose", "upward-salute", "cat", "cow", "plank"]);
+const RECENT = 30;
+const FADE = 0.35;
 
 const jumps = (a, b) => (a.level === "up" && b.level === "floor") || (a.level === "floor" && b.level === "up");
 
@@ -61,7 +76,9 @@ export function generate(model, opts = {}) {
     tries = 400,
   } = opts;
   const maxRank = DIFFICULTY_RANK[maxDifficulty] ?? 1;
-  const allowed = (id) => id === END || DIFFICULTY_RANK[model.poses[id].difficulty] <= maxRank;
+  const fits = (id) => DIFFICULTY_RANK[model.poses[id].difficulty] <= maxRank;
+  const allowed = (id) => id === END || fits(id) || (EASIER[id] && fits(EASIER[id]));
+  const swap = (id) => (fits(id) ? id : EASIER[id]);
   const beatsOf = (id) => model.poses[id].beats * pace;
   // A pose above the level cap is stepped over, not a dead end: its weight goes to the poses
   // that follow it in the classes (up to two poses deep). Without this, Beginner walks hit an
@@ -71,7 +88,6 @@ export function generate(model, opts = {}) {
     const out = new Map();
     for (const [next, count] of m) {
       if (allowed(next)) out.set(next, (out.get(next) || 0) + count);
-      else if (EASIER[next] && allowed(EASIER[next])) out.set(EASIER[next], (out.get(EASIER[next]) || 0) + count);
       else if (depth > 0 && model.first.has(next)) {
         const after = expand(model.first.get(next), depth - 1);
         const sum = [...after.values()].reduce((x, y) => x + y, 0);
@@ -82,6 +98,9 @@ export function generate(model, opts = {}) {
   };
 
   let best = null;
+  // Laying a walk out adds connecting poses, so walks aim shorter or longer until the
+  // finished flow comes out at the length asked for.
+  let aim = targetBeats;
   for (let t = 0; t < tries; t++) {
     const startEntries = [...model.starts].filter(([k]) => k.split("|").every(allowed));
     const start = weightedPick(startEntries, rand);
@@ -94,30 +113,59 @@ export function generate(model, opts = {}) {
     // try another way; the long, fast flows used to fail here.
     const dead = new Set();
     let backs = 0;
+    // Long walks can stay among the standing poses for good, so when time is nearly up the
+    // flow takes the closing stretch of a real class.
+    const ending = (model.endings[Math.floor(rand() * model.endings.length)] || []).filter((id) => allowed(id));
+    const endingBeats = ending.reduce((a, id) => a + estimate(id), 0);
 
     while (flow.length < 4000) {
       const a = flow[flow.length - 2];
       const b = flow[flow.length - 1];
-      const progress = total / targetBeats;
+      const progress = total / aim;
+      if (ending.length && progress >= 0.8 && total + endingBeats >= aim && model.poses[b].level !== "floor") {
+        flow.push(...ending);
+        ok = true;
+        break;
+      }
+      if (progress >= 1 && model.poses[b].level === "floor") {
+        if (b !== "savasana") flow.push("savasana");
+        ok = true;
+        break;
+      }
+      const recent = flow.slice(-RECENT);
       const pick = (map, key) => {
         const m = map.get(key);
         if (!m) return null;
         const entries = [];
         for (const [next, count] of expand(m)) {
           if (next === END) {
+            // Only short flows may stop standing (one class is just sun salutations).
+            if (targetBeats >= 1000 && b !== "savasana") continue;
             if (progress >= 0.9) entries.push([END, count * (progress >= 1 ? 20 : 3)]);
             continue;
           }
           if (jumps(model.poses[b], model.poses[next])) continue;
+          // Lying down is for the end: there's no way back up from it in the classes, so going
+          // there early meant looping the same stretches until time ran out.
+          if (progress < 0.7 && model.poses[next].position === "supine") continue;
+          // Each seated or lying-down stretch comes round once, not over and over. (The classes
+          // list right and left separately, so the same pose twice in a row is fine.)
+          if (next !== b && ["seated", "supine"].includes(model.poses[next].position) && recent.includes(next)) continue;
           if (dead.has(`${a}|${b}>${next}`)) continue;
           if (next === b && next === a) continue;
           const typical = model.phase.get(next) ?? 0.5;
           const fit = Math.exp(-6 * (typical - Math.min(progress, 1)) ** 2);
-          entries.push([next, count * fit]);
+          const seen = GLUE.has(next) ? 0 : recent.filter((id) => id === next).length;
+          entries.push([next, count * fit * FADE ** seen]);
         }
         return weightedPick(entries, rand);
       };
       const next = pick(model.second, `${a}|${b}`) ?? pick(model.first, b);
+      if (!next && progress >= 0.9 && model.poses[b].level === "floor") {
+        if (b !== "savasana") flow.push("savasana");
+        ok = true;
+        break;
+      }
       if (!next) {
         if (backs++ >= 200 || flow.length <= 3) break;
         const gone = flow.pop();
@@ -131,16 +179,17 @@ export function generate(model, opts = {}) {
       }
       flow.push(next);
       total += estimate(next);
-      if (total > targetBeats * 1.25) break;
+      if (total > aim * 1.25) break;
     }
 
     if (!ok) continue;
-    const steps = structure(flow, model, rand);
+    const steps = structure(flow.map(swap), model, rand);
     const holdOf = (st) => beatsOf(st.id) * (st.breaths || 1);
     const real = steps.reduce((a, st) => a + holdOf(st), 0);
     const miss = Math.abs(real - targetBeats) / targetBeats;
     if (!best || miss < best.miss) best = { steps, total: real, miss };
     if (miss < 0.08) break;
+    aim = Math.min(targetBeats * 1.5, Math.max(targetBeats * 0.3, aim * (targetBeats / real) ** 0.7));
   }
   if (!best) return null;
   return {
@@ -149,73 +198,221 @@ export function generate(model, opts = {}) {
   };
 }
 
+// ---------- how poses connect ----------
+// Where the body is in each pose. A move between two stances that a teacher wouldn't cue in one
+// step gets the connecting poses in between (see viaPose).
+//   feet    standing tall, feet together at the front of the mat (balances too)
+//   chair   Chair; chairtwist is its twist
+//   hinge   balancing on one leg, tipped forward: joins both standing balances and lunges
+//   fold    folded over the feet      squat   low over the feet, or balancing on the hands
+//   wide    legs wide, facing the side of the mat
+//   lunge   one foot forward: warriors, triangles, lunges      lowlunge  the same, near the floor
+//   plank   hands and feet            dog     Down Dog
+//   kneel, prone, seated, supine, pigeon, inversion
+const STANCES = {
+  chair: ["chair"],
+  chairtwist: ["prayer-twist"],
+  hinge: ["warrior-3", "airplane", "full-airplane", "standing-splits", "toppling-tree", "drinking-bird", "half-moon", "shiva-squat"],
+  fold: ["forward-fold", "halfway-lift", "ragdoll", "gorilla", "big-toe-pose", "forward-bend-with-shoulder-opener"],
+  squat: ["squat", "ball-pose", "squat-and-curl", "crow"],
+  wide: ["star", "horse", "wide-leg-forward-fold"],
+  lunge: ["crescent-lunge", "crescent-moon", "revolved-crescent", "open-twist", "double-lunge", "warrior-1", "warrior-2", "reverse-warrior", "humble-warrior", "extended-side-angle", "revolved-side-angle", "triangle", "revolved-triangle", "pyramid"],
+  lowlunge: ["low-lunge", "runners-lunge", "half-splits", "fallen-triangle"],
+  dog: ["downward-facing-dog", "dolphin"],
+  pigeon: ["half-pigeon", "king-pigeon", "pigeon", "splits"],
+};
+const STANCE = Object.fromEntries(Object.entries(STANCES).flatMap(([k, ids]) => ids.map((id) => [id, k])));
+const BY_POSITION = { standing: "feet", squatting: "squat", lunge: "lunge", hands_and_feet: "plank", hands_and_knees: "kneel", kneeling: "kneel", arm_balance: "squat" };
+const stanceOf = (p) => STANCE[p.id] || BY_POSITION[p.position] || p.position;
+const LUNGES = new Set(["lunge", "lowlunge"]);
+const FLOOR = new Set(["seated", "supine"]);
+
+// The next connecting pose on the way from a to b, or null when they connect as they are.
+function viaPose(a, b) {
+  const from = stanceOf(a);
+  const to = stanceOf(b);
+  const lunging = LUNGES.has(to);
+  const DOG = "downward-facing-dog";
+  const FOLD = "forward-fold";
+  const TALL = "mountain-pose";
+
+  if (a.id === "high-to-low-plank") return ["upward-facing-dog", "cobra", DOG].includes(b.id) ? null : "upward-facing-dog";
+  if (a.id === "upward-facing-dog") return [DOG, "childs-pose"].includes(b.id) ? null : DOG;
+  // Up Dog needs a lowering first, whatever comes before it.
+  if (b.id === "upward-facing-dog") return a.id === "plank" || from === "prone" ? null : "plank";
+  if (to === "chairtwist") return from === "chair" || from === "chairtwist" ? null : "chair";
+  if (from === "chairtwist" && !["chair", "feet", "fold"].includes(to)) return FOLD;
+
+  if (b.id === "side-plank" && a.id !== "plank" && ["dog", "plank", "lunge", "lowlunge"].includes(from)) return "plank";
+
+  switch (from) {
+    case "feet":
+      if (["feet", "chair", "fold", "lunge", "wide", "hinge"].includes(to)) return null;
+      return FOLD;
+    case "chair":
+      if (b.id === TALL || b.id === "upward-salute" || b.id === "airplane-arms" || to === "fold") return null;
+      return ["feet", "wide", "hinge"].includes(to) ? TALL : FOLD;
+    case "hinge":
+      if (["hinge", "fold", "lunge", "lowlunge"].includes(to) || b.id === TALL) return null;
+      return ["feet", "chair", "wide"].includes(to) ? TALL : FOLD;
+    case "fold":
+      // Stepping back into a crescent is one move; opening into a warrior starts from standing.
+      if (to === "lunge" && !b.id.startsWith("crescent")) return TALL;
+      if (["fold", "chair", "squat", "lunge", "lowlunge", "dog"].includes(to)) return null;
+      if (["plank", "high-to-low-plank", "standing-splits", TALL, "upward-salute", "standing-at-attention"].includes(b.id)) return null;
+      return ["feet", "wide", "hinge"].includes(to) ? TALL : DOG;
+    case "squat":
+      if (["squat", "fold", "dog"].includes(to) || ["plank", "high-to-low-plank"].includes(b.id)) return null;
+      return FOLD;
+    case "wide":
+      if (["wide", "lunge"].includes(to) || b.id === TALL) return null;
+      if (to === "lowlunge" || to === "dog") return a.id === "wide-leg-forward-fold" ? null : "wide-leg-forward-fold";
+      return TALL;
+    case "lunge":
+    case "lowlunge":
+      if (from === "lunge" && to === "pigeon") return DOG;
+      if (lunging || ["fold", "wide", "hinge", "dog", "pigeon"].includes(to)) return to === "wide" && from === "lowlunge" ? "warrior-2" : null;
+      if (["plank", "high-to-low-plank"].includes(b.id) || (b.id === TALL && from === "lunge")) return null;
+      if (["feet", "chair", "squat"].includes(to)) return FOLD;
+      return to === "plank" || to === "prone" ? "plank" : DOG;
+    case "dog":
+      if (["dog", "fold", "plank", "kneel", "pigeon", "inversion"].includes(to) || lunging || b.id === "staff") return null;
+      if (["feet", "chair", "squat", "wide", "hinge"].includes(to)) return FOLD;
+      return to === "prone" ? "plank" : "staff";
+    case "plank":
+      return ["plank", "dog", "prone"].includes(to) || b.id === "childs-pose" ? null : DOG;
+    case "pigeon":
+      return ["pigeon", "dog", "seated"].includes(to) ? null : to === "supine" ? "staff" : DOG;
+    case "kneel":
+      if (["kneel", "dog", "seated"].includes(to)) return a.id === "camel" && b.id !== "childs-pose" ? "childs-pose" : null;
+      if (to === "supine") return "staff";
+      if (to === "prone" || to === "inversion") return null;
+      return DOG;
+    case "prone":
+      if (["prone", "dog", "supine"].includes(to) || b.id === "childs-pose" || b.id === "table-top") return null;
+      return to === "kneel" || to === "seated" ? "childs-pose" : DOG;
+    case "seated":
+    case "supine":
+      if (FLOOR.has(to) || (from === "seated" && to === "pigeon")) return null;
+      return b.id === "table-top" ? null : "table-top";
+    case "inversion":
+      return b.id === "childs-pose" ? null : "childs-pose";
+  }
+  return null;
+}
+
+// How you get from the right side to the left, by the pose the side starts with.
+function sideSwitch(first) {
+  if (first.id === "standing-splits") return "forward-fold";
+  if (first.id === "side-plank") return "plank";
+  const at = stanceOf(first);
+  if (at === "chairtwist") return "chair";
+  if (at === "feet" || at === "hinge") return "mountain-pose";
+  if (LUNGES.has(at) || at === "pigeon" || at === "plank") return "downward-facing-dog";
+  return null;
+}
+
+// Poses you settle into from another one rather than step straight into. A side that would
+// start with one of these starts with its setup pose instead, on both sides.
+const SETUP = {
+  "extended-side-angle": "warrior-2",
+  "reverse-warrior": "warrior-2",
+  "triangle": "warrior-2",
+  "half-moon": "warrior-2",
+  "pyramid": "warrior-1",
+  "revolved-triangle": "warrior-1",
+  "humble-warrior": "warrior-1",
+  "warrior-3": "warrior-1",
+  "revolved-side-angle": "crescent-lunge",
+  "revolved-crescent": "crescent-lunge",
+  "open-twist": "crescent-lunge",
+  "double-lunge": "crescent-lunge",
+  "half-splits": "low-lunge",
+  "fallen-triangle": "low-lunge",
+};
+
+// Can b follow a on the same side without coming back to centre?
+function sameSide(a, b) {
+  const from = stanceOf(a);
+  const to = stanceOf(b);
+  if (from === "chairtwist" || to === "chairtwist") return false;
+  if (from === to) return true;
+  if (LUNGES.has(from)) return LUNGES.has(to) || to === "hinge" || (from === "lowlunge" && to === "pigeon");
+  if (from === "hinge") return LUNGES.has(to) || to === "feet";
+  return from === "feet" && to === "hinge";
+}
+
+// Back-and-forth pairs that play twice.
+const PAIRS = new Set(["cat|cow", "cow|cat", "star|horse"]);
+
 // Turn a raw walk into class structure:
-//  - runs of one-sided poses become a block done on the right, then repeated on the left;
-//  - back-and-forth pairs the classes use both ways (Cat <-> Cow) play twice.
+//  - runs of one-sided poses that flow into each other become a block done on the right, then
+//    the same block on the left;
+//  - back-and-forth pairs (Cat <-> Cow) play twice;
+//  - connecting poses go wherever two poses don't meet on their own.
 // Each step: { id, side: "right"|"left"|null, round, rounds }.
-const MAX_SIDE_BLOCK = 4;
+const MAX_SIDE_BLOCK = 6;
 export function structure(walk, model, rand = Math.random) {
   const ids = walk.filter((id, i) => id !== walk[i - 1]);
-  const linked = (a, b) => model.first.get(a)?.has(b) && model.first.get(b)?.has(a);
   const out = [];
   let lastPairAt = -99;
   for (let i = 0; i < ids.length; ) {
     const p = model.poses[ids[i]];
     if (p.sided) {
-      const block = [];
-      while (i < ids.length && model.poses[ids[i]].sided && block.length < MAX_SIDE_BLOCK) block.push(ids[i++]);
+      const block = [ids[i++]];
+      if (SETUP[block[0]]) block.unshift(SETUP[block[0]]);
+      while (i < ids.length && block.length < MAX_SIDE_BLOCK) {
+        const next = model.poses[ids[i]];
+        if (!next.sided || !sameSide(model.poses[block[block.length - 1]], next)) break;
+        block.push(ids[i++]);
+      }
       block.forEach((id) => out.push({ id, side: "right", round: 1, rounds: 2 }));
-      const via = sideSwitch(model, block[block.length - 1], block[0]);
-      if (via) out.push({ id: via, side: null, round: 1, rounds: 1 });
       block.forEach((id) => out.push({ id, side: "left", round: 2, rounds: 2 }));
       continue;
     }
     const b = ids[i + 1];
-    if (b && !model.poses[b].sided && linked(ids[i], b) && out.length - lastPairAt > 6 && rand() < 0.75) {
+    if (b && PAIRS.has(`${ids[i]}|${b}`) && out.length - lastPairAt > 6 && rand() < 0.75) {
       for (let r = 1; r <= 2; r++) {
         out.push({ id: ids[i], side: null, round: r, rounds: 2 });
         out.push({ id: b, side: null, round: r, rounds: 2 });
       }
       lastPairAt = out.length;
       i += 2;
-      while (ids[i] === ids[i - 2] && ids[i] !== undefined) i++;
+      while (ids[i] === ids[i - 2] && ids[i + 1] === ids[i - 1] && ids[i] !== undefined) i += 2;
       continue;
     }
     out.push({ id: ids[i], side: null, round: 1, rounds: 1 });
     i++;
   }
-  return withBridges(out, model);
+  return connect(out, model);
 }
 
-// Transitions teachers always break up with a connecting pose (from -> to: via).
-const BRIDGES = {
-  "halfway-lift": { "high-to-low-plank": "forward-fold", plank: "forward-fold" },
-};
-
-function withBridges(steps, model) {
+function connect(steps, model) {
   const out = [];
-  steps.forEach((st, i) => {
-    const prev = out[out.length - 1];
-    const via = prev && BRIDGES[prev.id]?.[st.id];
-    if (via && model.poses[via]) out.push({ id: via, side: null, round: 1, rounds: 1, breaths: 2 });
+  const lastPose = () => model.poses[out[out.length - 1].id];
+  const reach = (st, depth = 0) => {
+    const next = model.poses[st.id];
+    for (let n = 0; out.length && depth < 6 && n < 6; n++) {
+      const prev = lastPose();
+      // Halfway Lift folds again before stepping back, with an extra breath to get there.
+      const lift = prev.id === "halfway-lift" && ["high-to-low-plank", "plank"].includes(next.id);
+      const via = lift ? "forward-fold" : viaPose(prev, next);
+      if (!via || via === prev.id) break;
+      reach({ id: via, side: null, round: 1, rounds: 1, ...(lift ? { breaths: 2 } : {}) }, depth + 1);
+    }
+    // A connecting pose can turn out to be the pose that was coming anyway.
+    if (out.length && !st.side && out[out.length - 1].id === st.id) return;
     out.push(st);
-  });
+  };
+  for (const st of steps) {
+    const last = out[out.length - 1];
+    // Changing sides: from right to left within a pair of blocks, or from one pair to the next.
+    if (last?.side && st.side && last.side !== st.side) {
+      const next = model.poses[st.id];
+      const via = st.side === "left" || !viaPose(lastPose(), next) ? sideSwitch(next) : null;
+      if (via) reach({ id: via, side: null, round: 1, rounds: 1 });
+    }
+    reach(st);
+  }
   return out;
-}
-
-// How you get from the right side to the left: if the block starts from standing tall
-// (balances, Chair Twist, Standing Side Bend), come back to Mountain; if it starts in a
-// lunge stance (warriors, triangles, lunges) or ends in a pigeon or plank, go through Down Dog.
-// Seated and lying-down blocks just switch sides.
-const VIA_DOG = new Set(["half-pigeon", "king-pigeon", "splits"]);
-const TALL_STARTS = new Set(["side-body-stretch", "prayer-twist"]);
-function sideSwitch(model, lastId, firstId) {
-  const last = model.poses[lastId];
-  const first = model.poses[firstId];
-  const fromFeet = ["standing", "lunge", "squatting", "hands_and_feet"].includes(last.position) || VIA_DOG.has(lastId);
-  if (!fromFeet) return null;
-  const tall = first.level === "up" && (first.tags.includes("balance") || TALL_STARTS.has(firstId));
-  const via = tall ? "mountain-pose" : "downward-facing-dog";
-  if (via === lastId || via === firstId || !model.poses[via]) return null;
-  return via;
 }

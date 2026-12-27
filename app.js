@@ -194,9 +194,9 @@ const OUTROS = {
 
 const INTENTIONS = {
   little: ["Today, let's notice the little things.", "Notice something small: your feet on the mat, the air on your skin.", "Carry that attention to the little things into the rest of your day."],
-  letgo: ["Today, let's practice letting stress go.", "On each exhale, let a little more tension leave your body.", "Whatever you were holding, you can leave it here on the mat."],
+  letgo: ["Today, let's practice letting stress go.", "You're halfway through. Notice what's already lighter, and keep letting it go.", "Whatever you were holding, you can leave it here on the mat."],
   gratitude: ["Today, let's move with gratitude.", "Think of one thing your body did for you today, and thank it.", "Take that gratitude with you."],
-  strength: ["Today, let's connect to your inner strength.", "Steady breath, steady mind. You're stronger than you think.", "Remember this strength when you need it."],
+  strength: ["Today, let's connect to your inner strength.", "You're halfway through, and still going strong. Feel how much power you have left.", "Remember this strength when you need it."],
 };
 
 // Spoken before the first pose (about 35 seconds), about the chosen intention. It stays
@@ -214,15 +214,14 @@ const INTROS = {
 // on every 4th to 8th long pose (Rachel, Dec 20; see planMicro), none when there's no
 // intention. build_voice.py records reflect-<key>-<n>.
 const REFLECT = {
-  body: ["Notice where you feel this pose the most, and breathe into that space.", "Scan from your feet up to your jaw. Soften anything you don't need.", "Feel your breath move your ribs, front, sides and back.", "Let your face soften. Relax your jaw, and the space between your eyebrows.", "Notice the ground beneath you, holding you up.", "If your mind wanders, that's okay. Gently come back to your breath.", "Find the edge of the stretch, then back off, just a little.", "Let each exhale settle you a little deeper into the shape."],
-  little: ["Notice one small sensation you'd usually miss: a pulse, some warmth, the brush of air.", "Tiny adjustments matter. Shift your weight a little, and notice what changes.", "Listen to the sounds around you, near and far, without judging them.", "Feel the texture of the mat under your hands or feet.", "Notice the rise and fall of your belly, one small breath at a time.", "Feel where your fingertips meet the mat. Even that small contact is grounding you.", "Notice the little pause at the top of your inhale, and at the bottom of your exhale.", "Bring your attention to just one part of your body, and stay curious about it."],
-  letgo: ["Find one place you're gripping, maybe your shoulders or your jaw, and let it go.", "With your next exhale, imagine the tension draining down into the floor.", "You don't have to hold everything right now. Just this breath.", "Let your thoughts pass like clouds. You don't need to follow them.", "Let your exhale be a little longer than your inhale, and let it carry something away.", "Notice what you're holding on to right now, and see if you can loosen your grip.", "There's nowhere else you need to be. Let this moment be enough.", "Soften your belly. Let go of the need to hold it in."],
-  gratitude: ["Thank the part of your body that's working hardest right now.", "Think of someone who makes your life easier, and send them a little thanks.", "Notice your breath. It's been with you all day, without asking for anything.", "Appreciate what your body can do today, exactly as it is.", "Feel your heart beating, steady and loyal, and thank it.", "Think of a small moment from today that made you smile.", "Thank your breath for carrying you through this practice.", "Let gratitude fill you on the inhale, and share it on the exhale."],
-  strength: ["Feel the muscles working to hold you here. That's your strength.", "When it gets hard, steady your breath. Strength is staying calm.", "Root down to rise up. Press into the ground, and feel it push back.", "You can do hard things. Stay with it, one more breath.", "Notice how much steadier you are than when you began.", "Your breath is your anchor. Hold it steady, and you hold steady.", "Strength is also softness. Find ease inside the effort.", "Stay here one more breath. You're more capable than you think."],
+  body: ["Notice where you feel this pose the most, and breathe into that space.", "Scan from your feet up to your jaw. Soften anything you don't need.", "Feel your breath move your ribs, front, sides and back.", "Let your face soften. Relax your jaw, and the space between your eyebrows.", "Notice the ground beneath you, holding you up.", "If your mind wanders, that's okay. Gently come back to your breath.", "Find the edge of the stretch, then back off, just a little.", "Let each exhale settle you a little deeper into the shape.", "Unclench your hands and your toes, if they're gripping.", "Let your shoulders slide down, away from your ears.", "Feel the difference between effort and tension. Keep one, and drop the other.", "Send your breath to the back of your ribs.", "Let your tongue rest, and your throat soften.", "Notice where your weight is, and spread it out evenly.", "See if you can make your next breath a little smoother than the last.", "Grow a little longer through your spine.", "Check in with your neck. Give it all the space it needs.", "Follow one whole breath, from the very start to the very end.", "Make this shape your own. It doesn't have to look like anyone else's.", "If you need to come out early, come out. That's good practice too.", "Draw your belly in gently, and feel your center wake up.", "Feel the warmth you've been building.", "Let your eyes rest on one still point.", "Notice if one side feels different from the other. Just notice.", "Listen for the sound of your own breath.", "Take up a little more room here.", "Settle in. You've got time.", "Let your skin be soft, even while your muscles work.", "Feel your heartbeat, wherever it shows up.", "Bend a little more, or a little less. Your body knows which."],
+  little: ["Notice one small sensation you'd usually miss: a pulse, some warmth, the brush of air.", "Tiny adjustments matter. Shift your weight a little, and notice what changes.", "Listen to the sounds around you, near and far, without judging them.", "Feel the texture of the mat under your hands or feet.", "Notice the rise and fall of your belly, one small breath at a time.", "Feel where your fingertips meet the mat. Even that small contact is grounding you.", "Notice the little pause at the top of your inhale, and at the bottom of your exhale.", "Bring your attention to just one part of your body, and stay curious about it.", "Notice the temperature of the air as it comes in, and as it goes out.", "Look at one small thing in front of you, as if you'd never seen it before.", "Feel the weight of your own hands.", "Catch the exact moment your breath turns around.", "What's the quietest sound you can hear right now?", "Notice the fabric on your skin as you breathe.", "Is there a part of you that feels good right now? Spend a breath there.", "Find one tiny place that just got softer."],
+  letgo: ["Find one place you're gripping, maybe your shoulders or your jaw, and let it go.", "With your next exhale, imagine the tension draining down into the floor.", "You don't have to hold everything right now. Just this breath.", "Let your thoughts pass like clouds. You don't need to follow them.", "Let your exhale be a little longer than your inhale, and let it carry something away.", "Notice what you're holding on to right now, and see if you can loosen your grip.", "There's nowhere else you need to be. Let this moment be enough.", "Soften your belly. Let go of the need to hold it in.", "Picture setting down a heavy bag. Feel your shoulders without it.", "Nothing to fix here. Nothing to finish.", "Drop the corners of your eyes, and let your forehead go smooth.", "If a worry shows up, wave to it, and let it walk on by.", "Loosen your fingers, one at a time.", "Give the floor a little more of your weight.", "Sigh, if it feels good. Nobody's listening.", "Trade one tight thought for one slow breath."],
+  gratitude: ["Thank the part of your body that's working hardest right now.", "Think of someone who makes your life easier, and send them a little thanks.", "Notice your breath. It's been with you all day, without asking for anything.", "Appreciate what your body can do today, exactly as it is.", "Feel your heart beating, steady and loyal, and thank it.", "Think of a small moment from today that made you smile.", "Thank your breath for carrying you through this practice.", "Let gratitude fill you on the inhale, and share it on the exhale.", "Say a quiet thank you to your feet, for everywhere they've taken you.", "Picture a face you love, and breathe with it for a moment.", "Thank yourself for showing up today.", "Remember someone who taught you something good.", "Think of a place that feels like home.", "Be glad for one ordinary thing: clean water, a warm bed, a favorite song.", "Think of something hard that turned out okay.", "Smile a little, just because you can."],
+  strength: ["Feel the muscles working to hold you here. That's your strength.", "When it gets hard, steady your breath. Strength is staying calm.", "Root down to rise up. Press into the ground, and feel it push back.", "You can do hard things. Stay with it, one more breath.", "Notice how much steadier you are than when you began.", "Your breath is your anchor. Hold it steady, and you hold steady.", "Strength is also softness. Find ease inside the effort.", "Stay here one more breath. You're more capable than you think.", "Find your center, and move from there.", "Feel both sides of your body working together.", "You've done hard things before this one.", "Stand your ground, softly.", "Let your exhale be the strong part.", "Shaking is just strength on its way in.", "Lift from the inside, not from your shoulders.", "You choose how deep to go. That's power too."],
 };
 const bodyLines = () => REFLECT.body.map((t, n) => line(`reflect-body-${n}`, t));
 const intentionLines = () => (REFLECT[settings.intention] || []).map((t, n) => line(`reflect-${settings.intention}-${n}`, t));
-const reflections = () => [...bodyLines(), ...intentionLines()];
 
 // Spoken once, after the second breath, in any pose held longer than 12 beats
 // ("Ragdoll. Exhale for 6." ... "Exhale for 6. Grab opposite elbows and sway side to side.").
@@ -331,6 +330,88 @@ const TIPS = {
   "forearm-stand": "Press your forearms down and keep your belly strong.",
   "handstand": "Spread your fingers wide and stack your hips over your shoulders.",
 };
+
+// More tips for the same poses, so a pose that comes back (or its left side) gets a new line.
+// Within a flow no tip or reflection is ever said twice; when a pose runs out, it stays quiet
+// (Rachel, Dec 26). build_voice.py records tipmore-<pose id>-<n>.
+const MORE_TIPS = {
+  "downward-facing-dog": ["Press the floor away, and send your hips up and back.", "Let your head hang, and look back toward your knees.", "Soften your knees, and lengthen your back.", "Spread your fingers wide, and press through your knuckles.", "Melt your heels toward the floor. They don't need to touch.", "Shake your head gently, yes and no.", "Wrap your outer arms in, and make space around your neck."],
+  "childs-pose": ["Reach your arms long, or rest them back by your feet.", "Let your hips sink back toward your heels."],
+  "chair": ["Lift your chest, and keep your weight off your toes.", "Draw your lower ribs in, and sink one inch deeper.", "Knees together, and reach up through your fingertips."],
+  "plank": ["Reach back through your heels.", "Make one long line, from your head to your heels.", "Spread your shoulder blades, and look just ahead of your hands."],
+  "forward-fold": ["Let gravity do the work here."],
+  "ragdoll": ["Nod your head yes, and shake it no.", "Let your upper body be heavy, and your knees be soft."],
+  "warrior-1": ["Lift up out of your lower back, and reach high.", "Bend your front knee a little more, and keep your back leg strong.", "Relax your shoulders, even with your arms up."],
+  "warrior-2": ["Stack your shoulders over your hips.", "Press the outside edge of your back foot down.", "Reach out in both directions, as if someone's pulling your hands."],
+  "low-lunge": ["Rest the top of your back foot down, and lift your chest.", "Draw your front hip back, and feel the front of your back thigh open."],
+  "crescent-lunge": ["Stay light on the ball of your back foot.", "Tuck your tailbone, and lift your chest."],
+  "extended-side-angle": ["Make one long line, from your back heel to your fingertips.", "Stay light on your lower arm, and roll your chest open."],
+  "reverse-warrior": ["Keep your front knee bent as you reach back.", "Open your side ribs, like a fan."],
+  "triangle": ["Lengthen both sides of your waist.", "Put your lower hand wherever you can still open your chest."],
+  "pyramid": ["Take a small bend in your front knee if you need it.", "Lengthen forward first, then let your head drop."],
+  "revolved-triangle": ["Reach your chest forward before you turn.", "Press down through your back heel to stay steady."],
+  "standing-splits": ["Point your toes, and press through your standing foot.", "Hands on the floor, or on your shin. Either one works."],
+  "wide-leg-forward-fold": ["Press into the outside edges of your feet.", "Walk your hands back between your feet."],
+  "horse": ["Tuck your tailbone under, and sit up tall."],
+  "tree": ["Grow your branches any way you like.", "If you wobble, let yourself wobble. Trees sway."],
+  "supine-twist": ["Let both shoulders be heavy on the mat.", "Breathe into the side that's opening."],
+  "happy-baby": ["Press your tailbone down toward the mat."],
+  "open-twist": ["Press your lower hand down, and stretch your top arm away from it."],
+  "double-lunge": ["Bend both knees, and stay tall through your middle."],
+  "crescent-moon": ["Stay long on both sides, even as you lean."],
+  "revolved-crescent": ["Keep your back leg strong while your chest turns."],
+  "half-splits": ["Pull your front hip back, and lengthen your chest forward."],
+  "runners-lunge": ["Reach back through your heel, and look forward."],
+  "revolved-side-angle": ["Stay strong through your back leg, and lengthen before you turn."],
+  "humble-warrior": ["Keep your front knee bent, and let your hands lift behind you."],
+  "fallen-triangle": ["Press down through your lower hand, and shine your chest open."],
+  "shiva-squat": ["Sit low, and keep your chest open."],
+  "toppling-tree": ["Let your standing knee stay soft."],
+  "drinking-bird": ["Let your belly hold you up, and keep your neck long."],
+  "airplane": ["Press down through your big toe to find your balance."],
+  "full-airplane": ["Spread your arms wide, and fly."],
+  "warrior-3": ["Point your back toes at the floor, and keep your hips level."],
+  "half-moon": ["Start with your lower fingertips down, and float from there."],
+  "eagle": ["Lift your elbows, and feel the space between your shoulder blades."],
+  "dancer": ["Keep your standing leg strong, and your chest lifting."],
+  "extended-hand-to-toe": ["Bend your lifted knee if your back wants to round."],
+  "half-bound-lotus-forward-fold": ["Go only as far as your knee is happy."],
+  "prayer-twist": ["Keep your knees side by side as you turn."],
+  "side-plank": ["Drop your lower knee down any time you like."],
+  "wild-thing": ["Press through your feet, and let your head hang back softly."],
+  "thread-the-needle": ["Press your hips up, and let your shoulder melt."],
+  "half-pigeon": ["Come up on your elbows if that's kinder on your hip.", "Keep your back leg long and heavy.", "Stay with the sensation, and let your hip soften around it."],
+  "double-pigeon": ["Sit up tall, or fold forward if there's room."],
+  "king-pigeon": ["Keep your hips heavy as your chest lifts."],
+  "splits": ["Stay lifted wherever your edge is today."],
+  "head-to-knee": ["Bend your long leg a little if the back of it feels tight."],
+  "marichyasana": ["Sit up on both hips, and look over your shoulder."],
+  "half-lord-of-the-fishes": ["Keep both hips heavy, and turn from your ribs."],
+  "seated-side-bend": ["Let your ribs open like an accordion."],
+  "seated-forward-fold": ["Soften your knees, and let your belly come toward your thighs."],
+  "supine-figure-4": ["Keep your lifted foot flexed, and your lower back heavy."],
+  "side-body-stretch": ["Press down through both feet as you lean."],
+  "gorilla": ["Rock your weight toward your toes."],
+  "big-toe-pose": ["Bend your elbows out to the sides as you fold."],
+  "standing-at-attention": ["Feel all four corners of your feet."],
+  "cobra": ["Keep your elbows close, and shine your chest forward."],
+  "bridge": ["Roll your shoulders under, and breathe into your chest."],
+  "squat": ["Lift the crown of your head, and let your hips be heavy."],
+  "crow": ["Look ahead, not down, and get light on your toes."],
+};
+const tipLines = (id) =>
+  TIPS[id] ? [line(`tip-${id}`, TIPS[id]), ...(MORE_TIPS[id] || []).map((t, n) => line(`tipmore-${id}-${n}`, t))] : [];
+
+// Which lines the last flows used, saved on the phone, so the next flow starts with the ones
+// not heard for longest.
+const HEARD = "sundial-heard";
+const heard = () => JSON.parse(localStorage.getItem(HEARD) || "{}");
+function freshest(lines, seen) {
+  return lines
+    .map((x) => [x, seen[x.key] || 0, Math.random()])
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2])
+    .map(([x]) => x);
+}
 
 // Spoken right after the intro (Rachel, Dec 20): breaths with no spoken count are usually 4 beats.
 const BREATH_NOTE = "One more thing. When I don't call out the breath, it's usually four beats in, and four beats out.";
@@ -469,7 +550,14 @@ const poseText = (p) => `${p.name}${p.side ? `, ${p.side} side` : ""}`;
 // is "Come up to", and going lower (standing to the floor, a fold to Plank, Down Dog to
 // Child's Pose) is "Moving down to". Folds count as half-height, so Forward Fold to
 // Mountain rises, and Mountain to Forward Fold or Forward Fold to Halfway Lift says nothing extra.
-const LEADS = { rise: "Rise up to", come: "Come up to", down: "Moving down to" };
+// Each kind has a few wordings, used in turn (planVoice). build_voice.py records lead-<kind>-<n>.
+const LEADS = {
+  rise: ["Rise up to", "Slowly rise to", "Come on up to", "Lift up into"],
+  come: ["Come up to", "Press up into", "Make your way up to"],
+  down: ["Moving down to", "Lower down to", "Ease down to", "Come down to"],
+  move: ["Now transition to", "Flow into", "Make your way into", "Find your way to"],
+  and: ["And", "And now,", "Next,", "From here,"],
+};
 const height = (p) =>
   p.level === "up" ? (p.tags?.includes("forward_fold") || p.id === "halfway-lift" ? 1.5 : 2) : p.level === "mid" ? 1 : 0;
 function shiftOf(a, b) {
@@ -486,6 +574,11 @@ function planVoice(f) {
   let style = Math.floor(Math.random() * STYLES);
   let section = f.poses[0]?.position;
   let plain = 0;
+  const turn = Object.fromEntries(Object.entries(LEADS).map(([k, v]) => [k, Math.floor(Math.random() * v.length)]));
+  const leadFor = (kind) => {
+    const n = turn[kind]++ % LEADS[kind].length;
+    return line(`lead-${kind}-${n}`, LEADS[kind][n]);
+  };
   const out = [];
   for (let i = 0; i < f.poses.length; ) {
     const pos = f.poses[i].position;
@@ -498,9 +591,9 @@ function planVoice(f) {
     for (let k = i; k <= end; k++) {
       const shift = shiftOf(f.poses[k - 1], f.poses[k]);
       const first = moved && k === i;
-      // Every third cue with no other lead-in gets a soft "And now," / "And" so the poses link up.
-      const and = k > 0 && !first && !shift && ++plain % 3 === 0 ? (plain % 2 ? "and" : "and-now") : null;
-      out.push({ style, moved: first, shift, and });
+      // Every third cue with no other lead-in gets a soft "And now," / "Next," so the poses link up.
+      const kind = shift || (first ? "move" : k > 0 && ++plain % 3 === 0 ? "and" : null);
+      out.push({ style, lead: kind && leadFor(kind) });
     }
     i = end + 1;
   }
@@ -530,15 +623,18 @@ function bareLine(seg, style = 1) {
 function planMicro(f, bpm) {
   const beatSec = 60 / bpm;
   const est = (t) => t.split(/\s+/).length / 2.9 + 0.3;
-  const body = bodyLines();
-  const own = intentionLines();
+  const seen = heard();
+  const body = freshest(bodyLines(), seen);
+  const own = freshest(intentionLines(), seen);
+  const tips = {};
+  const used = [];
+  // Take a line out of its pool, so it can't come up again in this flow.
+  const take = (pool, x) => (pool.splice(pool.indexOf(x), 1), used.push(x.key), x);
   const gap = () => 4 + Math.floor(Math.random() * 5);
-  let nb = Math.floor(Math.random() * body.length);
-  let no = 0;
   let long = 0;
   let nextOwn = 2 + Math.floor(Math.random() * 3);
   let lastReflect = -Infinity;
-  return f.poses.map((p, i) => {
+  const plans = f.poses.map((p, i) => {
     const segs = f.breaths[i];
     const room = (k) => (f.starts[i] + p.holdBeats - segs[k].start - (f.poses[i + 1] ? 3 : 0)) * beatSec;
     const usable = (k, t) => segs[k].len >= 4 && room(k) >= est(t);
@@ -549,25 +645,36 @@ function planMicro(f, bpm) {
       // A due intention wins the pose: on a later breath if it fits, otherwise right after the
       // pose is named (breath 0, leaving ~1.5 s for "Cow. Inhale.").
       long++;
-      const r = own[no % own.length];
+      const r = own[0];
       let k = segs.findIndex((sg, k) => k >= 1 && usable(k, r.text));
       if (k < 0 && room(0) >= est(r.text) + 1.5) k = 0;
-      if (k >= 0) (plan[k] = r), no++, (nextOwn = long + gap()), (lastReflect = segs[k].start);
+      if (k >= 0) (plan[k] = take(own, r)), (nextOwn = long + gap()), (lastReflect = segs[k].start);
       return Object.keys(plan).length ? plan : null;
     }
-    if (p.holdBeats > 12 && TIPS[p.id]) {
-      const tip = line(`tip-${p.id}`, TIPS[p.id]);
-      const k = segs.findIndex((sg, k) => k >= 1 && usable(k, tip.text));
-      if (k > 0) (plan[k] = tip), (from = k + 2);
+    if (p.holdBeats > 12) {
+      const pool = (tips[p.id] ??= freshest(tipLines(p.id), seen));
+      for (const tip of pool) {
+        const k = segs.findIndex((sg, k) => k >= 1 && usable(k, tip.text));
+        if (k < 0) continue;
+        plan[k] = take(pool, tip);
+        from = k + 2;
+        break;
+      }
     }
     if (p.holdBeats >= 16) {
       long++;
-      const r = body[nb % body.length];
-      const k = segs.findIndex((sg, k) => k >= from && usable(k, r.text) && (sg.start - lastReflect) * beatSec >= 20);
-      if (k > 0) (plan[k] = r), (lastReflect = segs[k].start), nb++;
+      const r = body[0];
+      const k = r ? segs.findIndex((sg, k) => k >= from && usable(k, r.text) && (sg.start - lastReflect) * beatSec >= 20) : -1;
+      if (k > 0) (plan[k] = take(body, r)), (lastReflect = segs[k].start);
     }
     return Object.keys(plan).length ? plan : null;
   });
+  if (settings.voice !== "off") {
+    const now = Date.now();
+    used.forEach((key) => (seen[key] = now));
+    localStorage.setItem(HEARD, JSON.stringify(seen));
+  }
+  return plans;
 }
 
 // Spoken counts (Rachel, Dec 20): now and then the end of a long breath is counted out loud on
@@ -629,16 +736,8 @@ function cueFor(i, { short = false, tiny = false } = {}) {
   const p = flow.poses[i];
   const seg = flow.breaths?.[i]?.[0];
   if (tiny && seg) return [line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`)];
-  const { style = 1, moved = false, shift = null, and = null } = flow.voice?.[i] || {};
-  const lead = short
-    ? null
-    : shift
-      ? line(`lead-${shift}`, LEADS[shift])
-      : moved
-        ? line("transition", "Now transition to")
-        : and
-          ? line(`lead-${and}`, and === "and" ? "And" : "And now,")
-          : null;
+  const { style = 1 } = flow.voice?.[i] || {};
+  const lead = short ? null : flow.voice?.[i]?.lead || null;
   if (flow.micro?.[i] && seg) {
     if (style === 0 && !lead) return [line(`${seg.kind}-${poseKey(p)}`, `${BREATH_WORD[seg.kind][0]}, ${poseText(p)},`)];
     return [lead, { ...line(poseKey(p), `${poseText(p)}.`), tight: !!lead }, bareLine(seg, style)];
@@ -664,8 +763,7 @@ function preloadVoice() {
   flow.poses.forEach((p, i) => {
     [...cueFor(i), ...cueFor(i, { short: true }), ...cueFor(i, { tiny: true })].forEach((x) => x && keys.add(x.key));
     flow.breaths[i].forEach((sg) => keys.add(breathLine(sg, flow.voice[i].style).key));
-    if (p.holdBeats > 12 && TIPS[p.id]) keys.add(`tip-${p.id}`);
-    if (p.holdBeats >= 16) reflections().forEach((x) => keys.add(x.key));
+    Object.values(flow.micro?.[i] || {}).forEach((x) => keys.add(x.key));
     const k = flow.counts?.[i] ?? -1;
     if (k >= 0) for (let n = COUNT_FROM[flow.breaths[i][k].len]; n <= flow.breaths[i][k].len; n++) keys.add(`count-${n}`);
   });
