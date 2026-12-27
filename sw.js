@@ -8,10 +8,10 @@
 //   voice/<voice>/index.json (clip text) and voice.txt (voice recipe) with the copies saved
 //   last time and only fetches clips that are new or changed, so a re-recording doesn't mean
 //   downloading all 14 MB again.
-const BUILD = "ff2c2957ad";
+const BUILD = "1aa0eabedf";
 const SHELL = `sundial-shell-${BUILD}`;
 const VOICE = "sundial-voice";
-const SHELL_FILES = ["./", "./index.html", "./app.js", "./generator.js", "./app.css", "./data.json", "./manifest.webmanifest", "./awake.mp4"];
+const SHELL_FILES = ["./", "./index.html", "./app.js", "./generator.js", "./library.js", "./app.css", "./data.json", "./manifest.webmanifest", "./awake.mp4"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -79,9 +79,13 @@ async function cacheVoice(voice) {
   const old = await cache.match(new URL("index.json", base)).then((r) => (r ? r.json() : {}));
   const oldRecipe = await cache.match(new URL("voice.txt", base)).then((r) => (r ? r.text() : ""));
   const all = recipe !== oldRecipe;
+  const heard = new Set((await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(base.href)).map((u) => u.slice(base.href.length, -4)));
   for (const key of Object.keys(old)) if (!(key in index) || all) await cache.delete(new URL(`${key}.mp3`, base));
-  const todo = Object.keys(index).filter((k) => all || old[k] !== index[k]);
   const have = new Set((await cache.keys()).map((r) => r.url));
+  // The pose library's how-to clips (learn-*, ~14 MB a voice) aren't downloaded up front: each is kept
+  // once it's been listened to, and only those are refreshed when their text changes.
+  const wanted = (k) => !k.startsWith("learn-") || heard.has(k);
+  const todo = Object.keys(index).filter((k) => wanted(k) && (all || old[k] !== index[k]));
   const need = todo.filter((k) => all || old[k] !== undefined || !have.has(new URL(`${k}.mp3`, base).href));
   for (let i = 0; i < need.length; i += 8) {
     await Promise.all(

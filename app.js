@@ -1,8 +1,25 @@
 import { train, generate } from "./generator.js";
+import { initLibrary } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
-const screens = ["setup", "preview", "player"];
-const show = (name) => screens.forEach((s) => ($(s).hidden = s !== name));
+const screens = ["setup", "preview", "player", "library", "pose"];
+const TABS = ["setup", "library"];
+const show = (name) => {
+  screens.forEach((s) => ($(s).hidden = s !== name));
+  $("tabs").hidden = !TABS.includes(name);
+  document.querySelectorAll("#tabs button").forEach((b) => (b.dataset.tab === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+};
+// Each tab comes back where you left it.
+const tabScroll = {};
+$("tabs").onclick = (e) => {
+  const to = e.target.closest("button")?.dataset.tab;
+  if (!to) return;
+  const from = TABS.find((t) => !$(t).hidden);
+  if (to === from) return window.scrollTo({ top: 0, behavior: "smooth" });
+  tabScroll[from] = window.scrollY;
+  show(to);
+  window.scrollTo(0, tabScroll[to] || 0);
+};
 
 const saved = JSON.parse(localStorage.getItem("sundial-settings") || "{}");
 const settings = { minutes: 4, level: "intermediate", pace: 1, bpm: 100, voice: "off", intention: "none", ...saved };
@@ -452,19 +469,20 @@ function pickVoice(kind) {
 }
 window.speechSynthesis?.addEventListener?.("voiceschanged", () => {});
 
-function speakFallback(text) {
-  if (!window.speechSynthesis || !text) return;
+function speakFallback(text, onend) {
+  if (!window.speechSynthesis || !text) return onend?.();
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice(settings.voice);
   if (v) u.voice = v;
   u.rate = 0.85;
   u.pitch = settings.voice === "male" ? 0.9 : 1;
+  if (onend) u.onend = u.onerror = onend;
   speechSynthesis.speak(u);
 }
 
 const clips = new Map();
-function clip(key) {
-  const id = `${settings.voice}/${key}`;
+function clip(key, voice = settings.voice) {
+  const id = `${voice}/${key}`;
   if (!clips.has(id)) {
     const c = audio();
     clips.set(
@@ -493,6 +511,33 @@ function hush() {
   });
   voiceSources = [];
   window.speechSynthesis?.cancel();
+}
+
+// The pose library's Listen button: one clip in the chosen voice (Kori when the voice guide is
+// off). Resolves when it ends or is stopped. The clip is let go afterwards, since a decoded
+// 20-second one takes about 4 MB.
+async function listen(key, text) {
+  hush();
+  const seq = voiceSeq;
+  const c = audio();
+  const voice = settings.voice === "off" ? "female" : settings.voice;
+  const buffer = await clip(key, voice);
+  clips.delete(`${voice}/${key}`);
+  if (seq !== voiceSeq) return;
+  if (c && c.state !== "running") await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+  if (seq !== voiceSeq) return;
+  return new Promise((done) => {
+    if (!buffer || c?.state !== "running") return speakFallback(text, done);
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.connect(c.destination);
+    src.onended = () => {
+      voiceSources = voiceSources.filter((s) => s !== src);
+      done();
+    };
+    voiceSources.push(src);
+    src.start();
+  });
 }
 
 // parts: [{ key, text }] spoken back to back. Resolves to how many seconds the speech
@@ -1325,4 +1370,5 @@ if ("serviceWorker" in navigator && location.hostname !== "localhost") {
 }
 const data = await fetch("./data.json").then((r) => r.json());
 model = train(data);
+initLibrary({ poses: data.poses, show, listen, hush, silentHint: IOS });
 renderPractice();

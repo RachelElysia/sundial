@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="./app.css">
 </head>
 <body>
-  <main id="setup" class="screen">
+  <main id="setup" class="screen tabbed">
     <header class="brand">
       <img src="./img/sun.svg" alt="" class="brand-mark">
       <h1>Sundial</h1>
@@ -142,6 +142,52 @@
       <button type="button" class="round light" id="next" aria-label="Next pose">›</button>
     </footer>
   </main>
+
+  <main id="library" class="screen tabbed" hidden>
+    <header class="library-head">
+      <h1>Poses</h1>
+      <p class="hint">Tap a pose to see how to do it, or to hear it read aloud. Ease out of anything that hurts.</p>
+    </header>
+    <input type="search" id="pose-search" class="search" placeholder="Search all poses" aria-label="Search all poses" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div class="chips levels" id="library-levels">
+      <button type="button" data-value="beginner">Beginner<small></small></button>
+      <button type="button" data-value="intermediate">Intermediate<small></small></button>
+      <button type="button" data-value="advanced">Advanced<small></small></button>
+    </div>
+    <div id="library-groups" class="library-groups"></div>
+    <p id="library-empty" class="hint" hidden>No pose by that name.</p>
+  </main>
+
+  <main id="pose" class="screen" hidden>
+    <header class="bar"><button type="button" class="ghost" id="pose-back">‹ Poses</button></header>
+    <div class="pose-top">
+      <div class="pose-icon"><img id="pose-icon" alt=""></div>
+      <h1 id="pose-name"></h1>
+      <p id="pose-sanskrit" class="pose-sanskrit"></p>
+      <p id="pose-facts" class="facts"></p>
+    </div>
+    <p id="pose-drawing" class="hint drawing" hidden></p>
+    <button type="button" class="primary" id="pose-listen">▶ Listen</button>
+    <p id="pose-silent" class="hint" hidden>No sound? Turn off Silent mode.</p>
+    <section class="card how">
+      <h2>Get into it</h2>
+      <p id="pose-set"></p>
+      <h2>Hold it</h2>
+      <p id="pose-hold"></p>
+      <h2>Go easier</h2>
+      <p id="pose-ease"></p>
+    </section>
+    <p id="pose-aka" class="hint" hidden></p>
+    <nav class="pose-nav" aria-label="More poses">
+      <button type="button" id="pose-prev"><small>‹ Previous</small><strong></strong></button>
+      <button type="button" id="pose-next"><small>Next ›</small><strong></strong></button>
+    </nav>
+  </main>
+
+  <nav id="tabs" class="tabs" aria-label="Main">
+    <button type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Flow</button>
+    <button type="button" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 9v6M12 11l-6 3M12 11l6 3M5 20c2-3 4-5 7-5s5 2 7 5z"/></svg>Poses</button>
+  </nav>
 
   <script type="module" src="./app.js"></script>
 </body>
