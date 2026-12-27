@@ -8,7 +8,7 @@
 //   voice/<voice>/index.json (clip text) and voice.txt (voice recipe) with the copies saved
 //   last time and only fetches clips that are new or changed, so a re-recording doesn't mean
 //   downloading all 14 MB again.
-const BUILD = "1aa0eabedf";
+const BUILD = "2fb8b95e69";
 const SHELL = `sundial-shell-${BUILD}`;
 const VOICE = "sundial-voice";
 const SHELL_FILES = ["./", "./index.html", "./app.js", "./generator.js", "./library.js", "./app.css", "./data.json", "./manifest.webmanifest", "./awake.mp4"];
@@ -17,11 +17,11 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
-      await cache.addAll(SHELL_FILES);
+      await cache.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" })));
       const data = await (await cache.match("./data.json")).json();
       const art = new Set(data.poses.map((p) => p.icon).filter(Boolean));
       ["./img/sun.svg", "./img/icon-180.png", "./img/icon-192.png", "./img/icon-512.png"].forEach((x) => art.add(x));
-      await Promise.all([...art].map((u) => cache.add(u).catch(() => {})));
+      await Promise.all([...art].map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})));
       await self.skipWaiting();
     })(),
   );
