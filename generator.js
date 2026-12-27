@@ -57,6 +57,7 @@ function weightedPick(entries, rand) {
 
 // The easier pose teachers offer in place of one above the level cap. The walk still follows
 // the original pose's neighbours; the swap happens when the flow is laid out (see structure).
+// Halftime makes the same swap: nobody should hover in High-to-Low Plank for 16 beats.
 const EASIER = { "high-to-low-plank": "plank" };
 
 // Poses that hold a flow together, so they may come back often. Anything else gets less likely
@@ -64,6 +65,81 @@ const EASIER = { "high-to-low-plank": "plank" };
 const GLUE = new Set(["downward-facing-dog", "upward-facing-dog", "high-to-low-plank", "forward-fold", "halfway-lift", "mountain-pose", "upward-salute", "cat", "cow", "plank"]);
 const RECENT = 30;
 const FADE = 0.35;
+
+// ---------- how long poses are held ----------
+// Rachel, Dec 26: most poses should be long. Of the poses in a flow, 10% are quick, 25% medium
+// and 65% long. pace is the setting: 1 = "4–16 beats", 2 = "8–32 beats", 4 = "Halftime".
+export const HOLDS = {
+  1: { quick: 4, medium: 8, long: [12, 16], average: 11.5 },
+  2: { quick: 8, medium: 12, long: [16, 24, 32], average: 17.5 },
+  4: { quick: 16, medium: 16, long: [16, 24, 32], average: 21 },
+};
+const CAT_COW = new Set(["cat", "cow"]);
+const QUICK_SHARE = 0.1;
+const MEDIUM_SHARE = 0.25;
+// Who gets the quick spots first: poses you pass through (lower = quicker). Everything else
+// ranks by its usual length in poses.json.
+const PASSING = { "high-to-low-plank": 0, "upward-facing-dog": 1, cat: 2, cow: 2, "upward-salute": 2.5, "halfway-lift": 2.5, "ball-pose": 2.5, "squat-and-curl": 2.5, plank: 3, "airplane-arms": 3, star: 3, "baby-back-bend": 3.5, "mountain-pose": 3.5, "forward-fold": 4.5 };
+// Balances and hard holds never go past 16 beats, nor do the poses you pass through.
+const HARD = new Set(["balance", "core", "inversion"]);
+const longest = (p) =>
+  p.id in PASSING || p.tags.some((t) => HARD.has(t)) || (p.tags.includes("strength") && p.position !== "standing") || ["chair", "prayer-twist", "horse", "wheel", "bow", "camel"].includes(p.id) ? 16 : 32;
+
+// Gives every step its hold. Right and left sides, and the rounds of a pair, always match.
+function holdSteps(steps, model, pace, targetBeats, rand) {
+  const plan = HOLDS[pace] || HOLDS[1];
+  const units = [];
+  const rights = [];
+  let lefts = 0;
+  let rounds = null;
+  for (const st of steps) {
+    const pose = model.poses[st.id];
+    if (st.side === "left") {
+      rights[lefts++].steps.push(st);
+      continue;
+    }
+    if (!st.side && rounds && (st.rounds > 1 || CAT_COW.has(st.id))) {
+      rounds.steps.push(st);
+      continue;
+    }
+    const unit = { steps: [st], cap: longest(pose), rank: (PASSING[pose.id] ?? 5 + pose.beats / 4) - (st.via ? 1 : 0) + rand() * 1.5 };
+    if (pose.id === "savasana") unit.rank = 99;
+    units.push(unit);
+    if (st.side) rights.push(unit);
+    rounds = !st.side && (st.rounds > 1 || CAT_COW.has(st.id)) ? unit : null;
+  }
+  const order = [...units].sort((a, b) => a.rank - b.rank);
+  const n = steps.length;
+  let given = 0;
+  for (const u of order) {
+    const mid = (given + u.steps.length / 2) / n;
+    u.hold = mid < QUICK_SHARE || u.steps[0].id === "high-to-low-plank" ? plan.quick : mid < QUICK_SHARE + MEDIUM_SHARE ? plan.medium : null;
+    given += u.steps.length;
+  }
+  const long = order.filter((u) => u.hold === null);
+  for (const u of long) {
+    u.options = plan.long.filter((x) => x <= u.cap);
+    u.at = u.steps[0].id === "savasana" ? u.options.length - 1 : Math.floor(rand() * u.options.length);
+    u.hold = u.options[u.at];
+  }
+  // Nudge the long holds up or down until the flow is as long as asked.
+  const sum = () => units.reduce((a, u) => a + u.hold * u.steps.length, 0);
+  const natural = sum();
+  let total = natural;
+  for (let k = 0; k < 400 && long.length; k++) {
+    const off = targetBeats - total;
+    const u = long[Math.floor(rand() * long.length)];
+    const next = u.options[u.at + Math.sign(off)];
+    if (!next || u.steps[0].id === "savasana") continue;
+    const change = (next - u.hold) * u.steps.length;
+    if (Math.abs(off - change) >= Math.abs(off)) continue;
+    u.at += Math.sign(off);
+    u.hold = next;
+    total += change;
+  }
+  units.forEach((u) => u.steps.forEach((st) => (st.holdBeats = u.hold)));
+  return { total, natural };
+}
 
 const jumps = (a, b) => (a.level === "up" && b.level === "floor") || (a.level === "floor" && b.level === "up");
 
@@ -76,10 +152,9 @@ export function generate(model, opts = {}) {
     tries = 400,
   } = opts;
   const maxRank = DIFFICULTY_RANK[maxDifficulty] ?? 1;
-  const fits = (id) => DIFFICULTY_RANK[model.poses[id].difficulty] <= maxRank;
+  const fits = (id) => DIFFICULTY_RANK[model.poses[id].difficulty] <= maxRank && !(pace === 4 && EASIER[id]);
   const allowed = (id) => id === END || fits(id) || (EASIER[id] && fits(EASIER[id]));
   const swap = (id) => (fits(id) ? id : EASIER[id]);
-  const beatsOf = (id) => model.poses[id].beats * pace;
   // A pose above the level cap is stepped over, not a dead end: its weight goes to the poses
   // that follow it in the classes (up to two poses deep). Without this, Beginner walks hit an
   // intermediate pose like Chaturanga, run out of moves and end early, so Beginner flows of
@@ -106,7 +181,7 @@ export function generate(model, opts = {}) {
     const start = weightedPick(startEntries, rand);
     if (!start) break;
     const flow = start.split("|");
-    const estimate = (id) => beatsOf(id) * (model.poses[id].sided ? 2 : 1);
+    const estimate = (id) => HOLDS[pace].average * (model.poses[id].sided ? 2 : 1);
     let total = flow.reduce((a, id) => a + estimate(id), 0);
     let ok = false;
     // Dead ends (only "end of class" left before the flow is long enough) back up a pose and
@@ -184,16 +259,16 @@ export function generate(model, opts = {}) {
 
     if (!ok) continue;
     const steps = structure(flow.map(swap), model, rand);
-    const holdOf = (st) => beatsOf(st.id) * (st.breaths || 1);
-    const real = steps.reduce((a, st) => a + holdOf(st), 0);
-    const miss = Math.abs(real - targetBeats) / targetBeats;
+    const { total: real, natural } = holdSteps(steps, model, pace, targetBeats, rand);
+    // Prefer flows that were close before the nudging, so the long holds keep their variety.
+    const miss = Math.abs(real - targetBeats) / targetBeats + Math.max(0, Math.abs(natural - targetBeats) / targetBeats - 0.05);
     if (!best || miss < best.miss) best = { steps, total: real, miss };
-    if (miss < 0.08) break;
-    aim = Math.min(targetBeats * 1.5, Math.max(targetBeats * 0.3, aim * (targetBeats / real) ** 0.7));
+    if (miss < 0.03) break;
+    aim = Math.min(targetBeats * 1.5, Math.max(targetBeats * 0.3, aim * (targetBeats / natural) ** 0.7));
   }
   if (!best) return null;
   return {
-    poses: best.steps.map((st) => ({ ...model.poses[st.id], ...st, holdBeats: beatsOf(st.id) * (st.breaths || 1) })),
+    poses: best.steps.map((st) => ({ ...model.poses[st.id], ...st })),
     totalBeats: best.total,
   };
 }
@@ -394,11 +469,11 @@ function connect(steps, model) {
     const next = model.poses[st.id];
     for (let n = 0; out.length && depth < 6 && n < 6; n++) {
       const prev = lastPose();
-      // Halfway Lift folds again before stepping back, with an extra breath to get there.
+      // Halfway Lift folds again before stepping back.
       const lift = prev.id === "halfway-lift" && ["high-to-low-plank", "plank"].includes(next.id);
       const via = lift ? "forward-fold" : viaPose(prev, next);
       if (!via || via === prev.id) break;
-      reach({ id: via, side: null, round: 1, rounds: 1, ...(lift ? { breaths: 2 } : {}) }, depth + 1);
+      reach({ id: via, side: null, round: 1, rounds: 1, via: true }, depth + 1);
     }
     // A connecting pose can turn out to be the pose that was coming anyway.
     if (out.length && !st.side && out[out.length - 1].id === st.id) return;
@@ -410,7 +485,7 @@ function connect(steps, model) {
     if (last?.side && st.side && last.side !== st.side) {
       const next = model.poses[st.id];
       const via = st.side === "left" || !viaPose(lastPose(), next) ? sideSwitch(next) : null;
-      if (via) reach({ id: via, side: null, round: 1, rounds: 1 });
+      if (via) reach({ id: via, side: null, round: 1, rounds: 1, via: true });
     }
     reach(st);
   }
